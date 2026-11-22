@@ -31,6 +31,7 @@
 - ci: key setup-uv cache on pyproject.toml in idalib-tests @mr-tz
 - tests: compare decoded freeze documents in snapshot tests so zlib-ng platforms pass @zxan #3229
 - tests: add fixtures for offsets of stack and non-stack memory operands @Somay-kousis #3242
+- lint: flag `bytes` features with an empty value, which match any bytes feature @Jean-Regis-M #3239
 
 ### Raw diffs
 - [capa v10.0.0...master](https://github.com/mandiant/capa/compare/v10.0.0...master)
