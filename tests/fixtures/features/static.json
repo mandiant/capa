@@ -383,14 +383,7 @@
       "location": "function=0x40E8A6,bb=0x40E8A6,insn=0x40E8A7",
       "feature": "operand[1].offset: 0x8",
       "expected": false,
-      "explanation": "mov esi, [esp+8]; SIB, stack pointer base",
-      "marks": [
-        {
-          "backend": "viv",
-          "mark": "xfail",
-          "reason": "viv extracts offsets from SIB operands based on SP/BP; see #3241"
-        }
-      ]
+      "explanation": "mov esi, [esp+8]; SIB, stack pointer base"
     },
     {
       "file": "mimikatz",
@@ -423,14 +416,7 @@
       "location": "function=0x180033270,bb=0x180033270,insn=0x180033276",
       "feature": "operand[0].offset: 0x20",
       "expected": false,
-      "explanation": "mov [rsp+20h], ax; SIB, stack pointer base",
-      "marks": [
-        {
-          "backend": "viv",
-          "mark": "xfail",
-          "reason": "viv extracts offsets from SIB operands based on SP/BP; see #3241"
-        }
-      ]
+      "explanation": "mov [rsp+20h], ax; SIB, stack pointer base"
     },
     {
       "file": "kernel32-64",
@@ -474,11 +460,6 @@
           "backend": "binja",
           "mark": "xfail",
           "reason": "Binary Ninja extracts an offset from this indexed stack operand; see #3241"
-        },
-        {
-          "backend": "viv",
-          "mark": "xfail",
-          "reason": "viv extracts offsets from SIB operands based on SP/BP; see #3241"
         }
       ]
     },
@@ -493,11 +474,6 @@
           "backend": "binja",
           "mark": "xfail",
           "reason": "Binary Ninja extracts an offset from this indexed stack operand; see #3241"
-        },
-        {
-          "backend": "viv",
-          "mark": "xfail",
-          "reason": "viv extracts offsets from SIB operands based on SP/BP; see #3241"
         },
         {
           "backend": "ghidra",
@@ -517,11 +493,6 @@
           "backend": "binja",
           "mark": "xfail",
           "reason": "Binary Ninja extracts an offset from this indexed stack operand; see #3241"
-        },
-        {
-          "backend": "viv",
-          "mark": "xfail",
-          "reason": "viv extracts offsets from SIB operands based on SP/BP; see #3241"
         }
       ]
     },
@@ -536,11 +507,6 @@
           "backend": "binja",
           "mark": "xfail",
           "reason": "Binary Ninja extracts an offset from this indexed stack operand; see #3241"
-        },
-        {
-          "backend": "viv",
-          "mark": "xfail",
-          "reason": "viv extracts offsets from SIB operands based on SP/BP; see #3241"
         },
         {
           "backend": "ghidra",
@@ -563,7 +529,7 @@
         {
           "backend": "viv",
           "mark": "xfail",
-          "reason": "capa can't tell that rbp isn't the frame pointer here; passes until SP/BP are excluded for SIB operands; see #3241"
+          "reason": "capa can't tell that rbp isn't the frame pointer here, so SP/BP are always excluded; see #3241"
         },
         {
           "backend": "ghidra",
