@@ -14,9 +14,12 @@
 
 
 import os
+import sys
 import textwrap
 import contextlib
 from pathlib import Path
+
+import pytest
 
 import capa.rules
 import capa.helpers
@@ -156,3 +159,14 @@ def test_rule_cache_dev_environment():
 
     assert capa.helpers.is_dev_environment() is True
     assert capa.helpers.is_cache_newer_than_rule_code(cache_dir) is False
+
+
+@pytest.mark.skipif(
+    not sys.platform.startswith(("linux", "freebsd", "openbsd", "netbsd", "dragonfly")),
+    reason="XDG_CACHE_HOME is only used on Linux and BSD",
+)
+def test_default_cache_directory_xdg_cache_home(tmp_path, monkeypatch):
+    # the cache goes into a capa subdirectory of XDG_CACHE_HOME, not into XDG_CACHE_HOME itself
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    assert capa.rules.cache.get_default_cache_directory() == tmp_path / "capa"
+    assert (tmp_path / "capa").is_dir()
