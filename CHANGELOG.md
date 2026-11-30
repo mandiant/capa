@@ -20,6 +20,7 @@
 - rules: do not write the ruleset cache when enable_cache is false #3223
 - rules: store the rules cache in $XDG_CACHE_HOME/capa/, not $XDG_CACHE_HOME itself @Somay-kousis #3248
 - viv: don't extract offsets from SIB operands based on SP/BP, like [esp+4] @Somay-kousis #3249
+- ghidra: fix offset features of indexed memory operands: skip stack slots, don't take the scale as offset, keep operands with a resolved address @Somay-kousis
 
 ### capa Explorer Web
 

@@ -254,6 +254,11 @@ def is_stack_referenced(insn: "ghidra.program.database.code.InstructionDB") -> b
     return any(ref.isStackReference() for ref in insn.getReferencesFrom())
 
 
+def is_mapped(va: int) -> bool:
+    """is the given virtual address inside a memory block of the program"""
+    return get_current_program().getMemory().contains(get_flat_api().toAddr(va))
+
+
 def is_zxor(insn: "ghidra.program.database.code.InstructionDB") -> bool:
     # assume XOR insn
     # XOR's against the same operand zero out
