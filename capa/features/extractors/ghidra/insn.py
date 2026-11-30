@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from typing import Any, Iterator
+from typing import Any, Iterator, Optional
 
 import ghidra
 from ghidra.program.model.lang import OperandType
@@ -31,6 +31,9 @@ SECURITY_COOKIE_BYTES_DELTA = 0x40
 
 
 OPERAND_TYPE_DYNAMIC_ADDRESS = OperandType.DYNAMIC | OperandType.ADDRESS
+
+STACK_POINTER_REGISTERS = {"ESP", "RSP", "SP"}
+FRAME_POINTER_REGISTERS = {"EBP", "RBP", "BP"}
 
 
 def get_imports(ctx: dict[str, Any]) -> dict[int, Any]:
@@ -193,6 +196,40 @@ def extract_insn_number_features(fh: FunctionHandle, bb: BBHandle, ih: InsnHandl
                 yield OperandOffset(i, const), addr
 
 
+def parse_memory_operand(
+    insn: "ghidra.program.database.code.InstructionDB", i: int
+) -> tuple[Optional[str], Optional[str], int]:
+    """
+    split a memory operand like `dword ptr [RAX + RCX*0x4 + 0x10]` into base register, index register and displacement.
+
+    getOpObjects returns the scale and the displacement both as scalars, like (RAX, RCX, 0x4, 0x10),
+    so use the operand's representation instead, where a scale follows a `*`.
+    """
+    base: Optional[str] = None
+    index: Optional[str] = None
+    displacement = 0
+    in_brackets = False
+    previous = None
+    tokens = list(insn.getDefaultOperandRepresentationList(i))
+    for j, token in enumerate(tokens):
+        if str(token) == "[":
+            in_brackets = True
+        elif str(token) == "]":
+            break
+        elif in_brackets and isinstance(token, ghidra.program.model.lang.Register):
+            if j + 1 < len(tokens) and str(tokens[j + 1]) == "*":
+                index = token.getName()
+            elif base is None:
+                base = token.getName()
+            else:
+                index = token.getName()
+        elif in_brackets and isinstance(token, ghidra.program.model.scalar.Scalar) and str(previous) != "*":
+            displacement = token.getValue()
+        previous = token
+
+    return base, index, displacement
+
+
 def extract_insn_offset_features(fh: FunctionHandle, bb: BBHandle, ih: InsnHandle) -> Iterator[tuple[Feature, Address]]:
     """
     parse instruction structure offset features
@@ -211,19 +248,37 @@ def extract_insn_offset_features(fh: FunctionHandle, bb: BBHandle, ih: InsnHandl
 
     # Ghidra stores operands in 2D arrays if they contain offsets
     for i in range(insn.getNumOperands()):
-        if insn.getOperandType(i) == OperandType.DYNAMIC:  # e.g. [esi + 4]
-            # manual extraction, since the default api calls only work on the 1st dimension of the array
-            op_objs = insn.getOpObjects(i)
-            if not op_objs:
-                continue
+        op_type = insn.getOperandType(i)
+        # e.g. [esi + 4], or [r8 + rax*8 + 2] when Ghidra also resolved an address (ADDRESS | DYNAMIC)
+        if op_type not in (OperandType.DYNAMIC, OPERAND_TYPE_DYNAMIC_ADDRESS):
+            continue
 
-            if isinstance(op_objs[-1], ghidra.program.model.scalar.Scalar):
-                op_off = op_objs[-1].getValue()
-            else:
-                op_off = 0
+        base, index, op_off = parse_memory_operand(insn, i)
+        if base is None and index is None:
+            # no register in brackets: absolute or segment memory like fs:[0x30],
+            # or the implicit operands of string instructions like movsd ES:EDI,ESI
+            continue
 
-            yield Offset(op_off), ih.address
-            yield OperandOffset(i, op_off), ih.address
+        if base in STACK_POINTER_REGISTERS:
+            # ignore stack references, like [rsp + rcx*8 + 0x70]
+            continue
+
+        if base in FRAME_POINTER_REGISTERS and index is not None:
+            # ignore indexed frame references, like [rbp + rax*2 + 0x290].
+            # Ghidra creates no stack reference for these, so is_stack_referenced misses them.
+            # without an index, is_stack_referenced already tells apart EBP/RBP used as a general register.
+            continue
+
+        if (
+            op_type == OPERAND_TYPE_DYNAMIC_ADDRESS
+            and op_off > 0
+            and capa.features.extractors.ghidra.helpers.is_mapped(op_off)
+        ):
+            # ignore table addresses, like dword_1005B148[esi]
+            continue
+
+        yield Offset(op_off), ih.address
+        yield OperandOffset(i, op_off), ih.address
 
 
 def extract_insn_bytes_features(fh: FunctionHandle, bb: BBHandle, ih: InsnHandle) -> Iterator[tuple[Feature, Address]]:
