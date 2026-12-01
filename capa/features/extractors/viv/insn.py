@@ -667,6 +667,19 @@ def extract_op_offset_features(
     #              index ^
     #                    disp
     elif isinstance(oper, envi.archs.i386.disasm.i386SibOper):
+        # operands based on ESP/RSP always have a SIB byte, like [esp + 4]
+        if oper.reg == envi.archs.i386.regs.REG_ESP:  # type: ignore  # REG_ESP dynamically injected
+            return
+
+        if oper.reg == envi.archs.i386.regs.REG_EBP:  # type: ignore  # REG_EBP dynamically injected
+            return
+
+        if oper.reg == envi.archs.amd64.regs.REG_RSP:  # type: ignore  # REG_RSP dynamically injected
+            return
+
+        if oper.reg == envi.archs.amd64.regs.REG_RBP:  # type: ignore  # REG_RBP dynamically injected
+            return
+
         # viv already decodes offsets as signed
         v = oper.disp
 
