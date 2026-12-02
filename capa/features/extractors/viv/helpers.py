@@ -12,9 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import collections
-import logging
 import struct
+import logging
+import collections
 from typing import Any, Optional
 
 from vivisect import VivWorkspace
