@@ -18,6 +18,8 @@
 
 - fix: elffile: skip section headers with a missing sh_link target @Henglie #3209
 - rules: do not write the ruleset cache when enable_cache is false #3223
+- rules: store the rules cache in $XDG_CACHE_HOME/capa/, not $XDG_CACHE_HOME itself @Somay-kousis #3248
+- viv: don't extract offsets from SIB operands based on SP/BP, like [esp+4] @Somay-kousis #3249
 
 ### capa Explorer Web
 
@@ -27,6 +29,7 @@
 - tests: use user leaf function 0x401517 in mimikatz calls-from fixtures for IDA 9.5 compatibility @mr-tz
 - ci: key setup-uv cache on pyproject.toml in idalib-tests @mr-tz
 - tests: compare decoded freeze documents in snapshot tests so zlib-ng platforms pass @zxan #3229
+- tests: add fixtures for offsets of stack and non-stack memory operands @Somay-kousis #3242
 
 ### Raw diffs
 - [capa v10.0.0...master](https://github.com/mandiant/capa/compare/v10.0.0...master)
