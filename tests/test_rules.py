@@ -1322,6 +1322,9 @@ def test_circular_dependency():
     with pytest.raises(capa.rules.InvalidRule):
         list(capa.rules.get_rules_and_dependencies(rules, rules[0].name))
 
+    with pytest.raises(capa.rules.InvalidRule):
+        capa.rules.RuleSet(rules)
+
 
 def test_ruleset_scope_partitioning_topological_order():
     """verify topological ordering invariants for all scope rules."""

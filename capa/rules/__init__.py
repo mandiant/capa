@@ -2151,17 +2151,26 @@ class RuleSet:
         # this is because rules with a higher scope, e.g. file scope, may have subscope rules
         #  at lower scope, e.g. function scope.
         # so, we find all dependencies of all rules, and later will filter them down.
+        #
+        # `visiting` holds the current DFS path, so revisiting one of its rules means a cycle.
         seen: set[str] = set()
-        stack: list[Rule] = [r for r in rules if not r.is_subscope_rule()]
-        for r in stack:
-            seen.add(r.name)
+        visiting: set[str] = set()
 
-        while stack:
-            r = stack.pop()
-            for dep in r.get_dependencies(namespaces):
-                if dep not in seen:
-                    seen.add(dep)
-                    stack.append(rules_by_name[dep])
+        def visit(rule: Rule):
+            if rule.name in seen:
+                return
+            if rule.name in visiting:
+                raise InvalidRule(f'rule "{rule.name}" has a circular dependency')
+
+            visiting.add(rule.name)
+            for dep in rule.get_dependencies(namespaces):
+                visit(rules_by_name[dep])
+            visiting.remove(rule.name)
+            seen.add(rule.name)
+
+        for rule in rules:
+            if not rule.is_subscope_rule():
+                visit(rule)
 
         scope_rules = [r for r in rules if r.name in seen]
         ordered_rules = topologically_order_rules(scope_rules)
