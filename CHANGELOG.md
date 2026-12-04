@@ -22,6 +22,7 @@
 - viv: don't extract offsets from SIB operands based on SP/BP, like [esp+4] @Somay-kousis #3249
 
 ### capa Explorer Web
+- webui: compare result document versions numerically so v10+ JSON loads @999Havok #3237
 
 ### capa Explorer IDA Pro plugin
 
