@@ -234,6 +234,9 @@ def test_get_printable_len_returns_int():
         ("truncated.json", b'{"CAPE": '),
         ("int.json", b"5"),
         ("truncated.json.gz", gzip.compress(b'{"CAPE": {}}')[:-8]),
+        ("corrupt.json.gz", gzip.compress(b'{"CAPE": {}}')[:12] + b"\x00" * 8 + gzip.compress(b'{"CAPE": {}}')[20:]),
+        ("bad_crc.json.gz", gzip.compress(b'{"CAPE": {}}')[:-8] + b"\x00" * 4 + gzip.compress(b'{"CAPE": {}}')[-4:]),
+        ("not_utf8.json", b'{"CAPE": "\xff\xfe"}'),
     ],
 )
 def test_get_auto_format_malformed_report(tmp_path, name, content):

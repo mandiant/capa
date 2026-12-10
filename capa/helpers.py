@@ -16,6 +16,7 @@ import io
 import os
 import sys
 import gzip
+import zlib
 import ctypes
 import logging
 import tempfile
@@ -200,7 +201,7 @@ def load_one_jsonl_from_path(jsonl_path: Path):
 def get_format_from_report(sample: Path) -> str:
     try:
         return _get_format_from_report(sample)
-    except (StopIteration, EOFError, BadZipFile, msgspec.DecodeError) as e:
+    except (StopIteration, EOFError, BadZipFile, zlib.error, UnicodeDecodeError, msgspec.DecodeError) as e:
         # an empty, truncated or otherwise malformed report is not a supported input
         logger.debug("failed to read report %s: %s", sample, e)
         return FORMAT_UNKNOWN
