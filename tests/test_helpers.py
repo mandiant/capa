@@ -13,6 +13,7 @@
 # limitations under the License.
 
 
+import gzip
 import codecs
 import dataclasses
 from pathlib import Path
@@ -20,6 +21,7 @@ from pathlib import Path
 import pytest
 
 import capa.helpers
+from capa.exceptions import UnsupportedFormatError
 from capa.helpers import (
     EXTENSIONS_ELF,
     EXTENSIONS_FREEZE,
@@ -220,3 +222,25 @@ def test_get_printable_len_returns_int():
     result = get_printable_len(utf16_oper_8)
     assert isinstance(result, int)
     assert result == 4
+
+
+@pytest.mark.parametrize(
+    "name,content",
+    [
+        ("empty.log", b""),
+        ("garbage.log", b"not json at all\n"),
+        ("bad.zip", b"PK garbage"),
+        ("empty.json", b""),
+        ("truncated.json", b'{"CAPE": '),
+        ("int.json", b"5"),
+        ("truncated.json.gz", gzip.compress(b'{"CAPE": {}}')[:-8]),
+    ],
+)
+def test_get_auto_format_malformed_report(tmp_path, name, content):
+    # malformed reports should be reported as an unsupported format, not crash with an unhandled exception
+    path = tmp_path / name
+    path.write_bytes(content)
+
+    assert capa.helpers.get_format_from_report(path) == FORMAT_UNKNOWN
+    with pytest.raises(UnsupportedFormatError):
+        capa.helpers.get_auto_format(path)
