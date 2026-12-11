@@ -622,6 +622,65 @@ def test_missing_dependency():
         ])
 
 
+def test_rule_rejects_extra_keys_in_list_item():
+    # a feature mistakenly indented into the same list item as another feature
+    # must not be silently dropped.
+    with pytest.raises(capa.rules.InvalidRule, match="unexpected key `number`"):
+        _ = capa.rules.Rule.from_yaml(
+            textwrap.dedent("""
+                rule:
+                    meta:
+                        name: test rule
+                        scopes:
+                            static: function
+                            dynamic: process
+                    features:
+                        - or:
+                            - api: CreateFileA
+                              number: 0x5
+                            - api: CreateFileW
+                """)
+        )
+
+    # two statements as siblings in the same list item.
+    with pytest.raises(capa.rules.InvalidRule, match="unexpected key `or`"):
+        _ = capa.rules.Rule.from_yaml(
+            textwrap.dedent("""
+                rule:
+                    meta:
+                        name: test rule
+                        scopes:
+                            static: function
+                            dynamic: process
+                    features:
+                        - and:
+                            - api: CreateFileA
+                          or:
+                            - api: CreateFileW
+                """)
+        )
+
+
+def test_rule_allows_description_next_to_feature():
+    # `description` is the one key that may accompany a feature.
+    r = capa.rules.Rule.from_yaml(
+        textwrap.dedent("""
+            rule:
+                meta:
+                    name: test rule
+                    scopes:
+                        static: function
+                        dynamic: process
+                features:
+                    - or:
+                        - api: CreateFileA
+                          description: opens a file
+                        - api: CreateFileW
+            """)
+    )
+    assert r.evaluate({capa.features.insn.API("CreateFileA"): {1}})
+
+
 def test_invalid_rules():
     with pytest.raises(capa.rules.InvalidRule):
         _ = capa.rules.Rule.from_yaml(
