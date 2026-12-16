@@ -99,6 +99,18 @@ def test_elf_android_notes():
         assert capa.features.extractors.elf.detect_elf_os(f) == "android"
 
 
+def test_elf_uclibc_linker():
+    path = fixtures.CD / "data" / "c940e025c018a20536fd9c7a439bdb49cef192917f3eb5643092608a78fd278d.elf_"
+    with path.open("rb") as f:
+        assert capa.features.extractors.elf.detect_elf_os(f) == "linux"
+
+
+def test_elf_musl_linker():
+    path = fixtures.CD / "data" / "hello-musl-x86_64.elf_"
+    with path.open("rb") as f:
+        assert capa.features.extractors.elf.detect_elf_os(f) == "linux"
+
+
 def test_elf_go_buildinfo():
     path = fixtures.CD / "data" / "3da7c2c70a2d93ac4643f20339d5c7d61388bddd77a4a5fd732311efad78e535.elf_"
     with path.open("rb") as f:
