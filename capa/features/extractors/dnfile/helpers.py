@@ -375,7 +375,16 @@ def resolve_nested_typedef_name(
         # Append the current typedef name
         typedef_name.append(name)
 
+        # malformed metadata can link NestedClass rows into a cycle, which has no outermost type
+        visited = {index}
         while nested_class_table[index] in nested_class_table:
+            if nested_class_table[index] in visited:
+                logger.debug(
+                    "TypeDef[0x%X] NestedClass chain has a cycle at TypeDef[0x%X]", index, nested_class_table[index]
+                )
+                return str(typedef.TypeNamespace), (str(typedef.TypeName),)
+            visited.add(nested_class_table[index])
+
             # Iterate through the typedef table to resolve the nested name
             table_row = get_dotnet_table_row(pe, dnfile.mdtable.TypeDef.number, nested_class_table[index])
             if table_row is None:
@@ -414,11 +423,20 @@ def resolve_nested_typeref_name(
         if table_row is None:
             return str(typeref.TypeNamespace), (str(typeref.TypeName),)
 
+        # malformed metadata can link ResolutionScope rows into a cycle, which has no outermost type
+        visited = {index}
         while isinstance(table_row.ResolutionScope.table, dnfile.mdtable.TypeRef):
             # Iterate through the typeref table to resolve the nested name
             typeref_name.append(name)
             name = str(table_row.TypeName)
-            table_row = get_dotnet_table_row(pe, dnfile.mdtable.TypeRef.number, table_row.ResolutionScope.row_index)
+            scope_index = table_row.ResolutionScope.row_index
+            if scope_index in visited:
+                logger.debug(
+                    "TypeRef %s ResolutionScope chain has a cycle at TypeRef[0x%X]", typeref.TypeName, scope_index
+                )
+                return str(typeref.TypeNamespace), (str(typeref.TypeName),)
+            visited.add(scope_index)
+            table_row = get_dotnet_table_row(pe, dnfile.mdtable.TypeRef.number, scope_index)
             if table_row is None:
                 return str(typeref.TypeNamespace), tuple(typeref_name[::-1])
 
