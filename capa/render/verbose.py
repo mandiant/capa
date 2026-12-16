@@ -322,7 +322,7 @@ def render_rules(console: Console, doc: rd.ResultDocument):
         table.add_column(style="dim")
         table.add_column()
 
-        rows = []
+        rows: list[tuple[str, str | Text]] = []
 
         ns = rule.meta.namespace
         if ns:
@@ -371,7 +371,8 @@ def render_rules(console: Console, doc: rd.ResultDocument):
             else:
                 assert_never(doc.meta.flavor)
 
-            rows.append(("matches", "\n".join(lines)))
+            # names come from the sample: wrap in Text so rich does not parse them as markup
+            rows.append(("matches", Text("\n".join(lines))))
 
         for row in rows:
             table.add_row(*row)

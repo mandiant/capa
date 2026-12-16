@@ -94,7 +94,8 @@ def render_locations(
                 render_call = v.render_short_call
             else:
                 render_call = v.render_call
-            console.write(hanging_indent(render_call(layout, location), indent + 1))
+            # names come from the sample: wrap in Text so rich does not parse them as markup
+            console.write(Text(hanging_indent(render_call(layout, location), indent + 1)))
         else:
             console.write(v.format_address(locations[0]))
 
@@ -107,7 +108,7 @@ def render_locations(
         else:
             render_call = v.render_call
         s = f"{render_call(layout, location)}\nand {(len(locations) - 1)} more..."
-        console.write(hanging_indent(s, indent + 1))
+        console.write(Text(hanging_indent(s, indent + 1)))
 
     elif len(locations) > 4:
         # don't display too many locations, because it becomes very noisy.
@@ -534,22 +535,26 @@ def render_rules(console: Console, doc: rd.ResultDocument):
                     console.write(rule.meta.scopes.dynamic.value + " @ ")
 
                     if rule.meta.scopes.dynamic == capa.rules.Scope.PROCESS:
-                        console.write(v.render_process(doc.meta.analysis.layout, location))
+                        console.write(Text(v.render_process(doc.meta.analysis.layout, location)))
                     elif rule.meta.scopes.dynamic == capa.rules.Scope.THREAD:
-                        console.write(v.render_thread(doc.meta.analysis.layout, location))
+                        console.write(Text(v.render_thread(doc.meta.analysis.layout, location)))
                     elif rule.meta.scopes.dynamic == capa.rules.Scope.SPAN_OF_CALLS:
                         calls = sorted(set(collect_span_of_calls_locations(match)))
                         console.write(
-                            hanging_indent(
-                                v.render_span_of_calls(doc.meta.analysis.layout, calls),
-                                indent=1,
+                            Text(
+                                hanging_indent(
+                                    v.render_span_of_calls(doc.meta.analysis.layout, calls),
+                                    indent=1,
+                                )
                             )
                         )
                     elif rule.meta.scopes.dynamic == capa.rules.Scope.CALL:
                         console.write(
-                            hanging_indent(
-                                v.render_call(doc.meta.analysis.layout, location),
-                                indent=1,
+                            Text(
+                                hanging_indent(
+                                    v.render_call(doc.meta.analysis.layout, location),
+                                    indent=1,
+                                )
                             )
                         )
                     else:
