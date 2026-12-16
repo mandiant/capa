@@ -33,7 +33,6 @@ from typing import cast
 
 from rich.text import Text
 from rich.table import Table
-from rich.markup import escape
 
 import capa.rules
 import capa.helpers
@@ -92,8 +91,7 @@ def format_address(address: frz.Address) -> str:
 def _get_process_name(layout: rd.DynamicLayout, addr: frz.Address) -> str:
     for p in layout.processes:
         if p.address == addr:
-            # sample controlled: keep rich from parsing it as markup
-            return escape(p.name)
+            return p.name
 
     raise ValueError("name not found for process", addr)
 
@@ -112,7 +110,7 @@ def _get_call_name(layout: rd.DynamicLayout, addr: frz.Address) -> str:
                 if t.address == thread:
                     for c in t.matched_calls:
                         if c.address == addr:
-                            return escape(c.name)
+                            return c.name
     raise ValueError("name not found for call", addr)
 
 
@@ -373,7 +371,8 @@ def render_rules(console: Console, doc: rd.ResultDocument):
             else:
                 assert_never(doc.meta.flavor)
 
-            rows.append(("matches", "\n".join(lines)))
+            # names come from the sample: wrap in Text so rich does not parse them as markup
+            rows.append(("matches", Text("\n".join(lines))))
 
         for row in rows:
             table.add_row(*row)

@@ -16,7 +16,7 @@
 
 ### Bug Fixes
 
-- render: do not parse process names and API call strings as rich markup in verbose modes @VyankateshRohokale #3283
+- render: print process names and API calls literally in verbose modes @VyankateshRohokale #3283
 - fix: elffile: skip section headers with a missing sh_link target @Henglie #3209
 - viv: accept only STT_FUNC and STT_GNU_IFUNC ELF symbols as function names @tryhard-26 #3182
 - rules: do not write the ruleset cache when enable_cache is false #3223
