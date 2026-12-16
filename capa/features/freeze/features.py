@@ -13,7 +13,7 @@
 # limitations under the License.
 
 import math
-from typing import Any, Union, Literal, Optional, Annotated
+from typing import Union, Literal, Optional, Annotated
 
 from pydantic import Field, BaseModel, ConfigDict, PlainSerializer
 
@@ -34,7 +34,7 @@ def serialize_number(value: Union[int, float]) -> Union[int, float, str]:
     return value
 
 
-JsonNumber = Annotated[Union[int, float], PlainSerializer(serialize_number, return_type=Any, when_used="json")]
+JsonNumber = Annotated[Union[int, float], PlainSerializer(serialize_number, when_used="json")]
 
 
 class FeatureModel(BaseModel):

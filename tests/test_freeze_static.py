@@ -170,7 +170,7 @@ def test_freeze_dump_omits_absent_description():
 
 
 def test_freeze_nonfinite_number_roundtrip():
-    # .NET `ldc.r8` can load NaN and infinity constants
+    # .NET `ldc.r4` and `ldc.r8` can load NaN and infinity constants
     # see: https://github.com/mandiant/capa/issues/3271
     addr = AbsoluteVirtualAddress(0x401000)
     extractor = capa.features.extractors.null.NullStaticFeatureExtractor(
