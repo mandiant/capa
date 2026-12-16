@@ -380,7 +380,9 @@ def resolve_nested_typedef_name(
         while nested_class_table[index] in nested_class_table:
             if nested_class_table[index] in visited:
                 logger.debug(
-                    "TypeDef[0x%X] NestedClass chain has a cycle at TypeDef[0x%X]", index, nested_class_table[index]
+                    "TypeDef %s NestedClass chain has a cycle at TypeDef[0x%X]",
+                    typedef.TypeName,
+                    nested_class_table[index],
                 )
                 return str(typedef.TypeNamespace), (str(typedef.TypeName),)
             visited.add(nested_class_table[index])
@@ -423,12 +425,9 @@ def resolve_nested_typeref_name(
         if table_row is None:
             return str(typeref.TypeNamespace), (str(typeref.TypeName),)
 
-        # malformed metadata can link ResolutionScope rows into a cycle, which has no outermost type
+        # malformed metadata can link TypeRef rows into a ResolutionScope cycle, which has no outermost type
         visited = {index}
         while isinstance(table_row.ResolutionScope.table, dnfile.mdtable.TypeRef):
-            # Iterate through the typeref table to resolve the nested name
-            typeref_name.append(name)
-            name = str(table_row.TypeName)
             scope_index = table_row.ResolutionScope.row_index
             if scope_index in visited:
                 logger.debug(
@@ -436,6 +435,10 @@ def resolve_nested_typeref_name(
                 )
                 return str(typeref.TypeNamespace), (str(typeref.TypeName),)
             visited.add(scope_index)
+
+            # Iterate through the typeref table to resolve the nested name
+            typeref_name.append(name)
+            name = str(table_row.TypeName)
             table_row = get_dotnet_table_row(pe, dnfile.mdtable.TypeRef.number, scope_index)
             if table_row is None:
                 return str(typeref.TypeNamespace), tuple(typeref_name[::-1])
