@@ -6,7 +6,7 @@
 - [ ] Ensure that `python scripts/lint.py rules/ --thorough` succeeds (only `missing examples` offenses are allowed in the nursery). You can [manually trigger a thorough lint](https://github.com/mandiant/capa-rules/actions/workflows/tests.yml) in CI via the "Run workflow" option. 
 - [ ] Review changes
   - capa https://github.com/mandiant/capa/compare/\<last-release\>...master
-  - capa-rules https://github.com/mandiant/capa-rules/compare/\<last-release>\...master
+  - capa-rules https://github.com/mandiant/capa-rules/compare/\<last-release\>...master
 - [ ] Run `$ bump-my-version bump {patch/minor/major} [--allow-dirty]` to update [capa/version.py](https://github.com/mandiant/capa/blob/master/capa/version.py) and other version files
 - [ ] Update [CHANGELOG.md](https://github.com/mandiant/capa/blob/master/CHANGELOG.md)
   - Do not forget to add a nice introduction thanking contributors
