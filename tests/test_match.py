@@ -522,3 +522,78 @@ def test_string_literal_prefilter_shared_literal():
     _, matches = match([rule_regex, rule_search], feat, 0x0)
     assert "rule 1 shared literal" in matches
     assert "rule 2 shared literal" in matches
+
+
+# count() of a regex string or a substring is accepted by the rule loader,
+# but Range.evaluate looks the child up directly in the feature set,
+# where Regex/Substring features are never stored, so these rules never match.
+# see https://github.com/mandiant/capa/issues/3259
+#
+# the cases below use two different strings at two different addresses,
+# so the expected result is the same whether the count is defined
+# as distinct matching locations or as distinct matching strings.
+COUNT_REGEX_SUBSTRING_FEATURES = {
+    capa.features.common.String("foo1"): {0x1},
+    capa.features.common.String("foo2"): {0x2},
+    capa.features.common.String("bar"): {0x3},
+}
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="count() of regex/substring features never matches, see #3259",
+)
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "count(string(/foo/)): 2",
+        "count(string(/foo/)): 1 or more",
+        "count(string(/foo/)): (1, 2)",
+        "count(substring(foo)): 2",
+        "count(substring(foo)): 2 or more",
+    ],
+)
+def test_count_regex_and_substring_match(statement):
+    rule = textwrap.dedent(f"""
+        rule:
+            meta:
+                name: test count
+                scopes:
+                    static: function
+                    dynamic: process
+            features:
+                - {statement}
+        """)
+    r = capa.rules.Rule.from_yaml(rule)
+
+    _, matches = match([r], COUNT_REGEX_SUBSTRING_FEATURES, 0x0)
+    assert "test count" in matches
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "count(string(/foo/)): 3",
+        "count(string(/foo/)): 3 or more",
+        "count(string(/baz/)): 1 or more",
+        "count(substring(foo)): 3 or more",
+        "count(substring(baz)): 1 or more",
+    ],
+)
+def test_count_regex_and_substring_no_match(statement):
+    # guard against an over-eager fix: these must keep not matching.
+    rule = textwrap.dedent(f"""
+        rule:
+            meta:
+                name: test count
+                scopes:
+                    static: function
+                    dynamic: process
+            features:
+                - {statement}
+        """)
+    r = capa.rules.Rule.from_yaml(rule)
+
+    _, matches = match([r], COUNT_REGEX_SUBSTRING_FEATURES, 0x0)
+    assert "test count" not in matches
