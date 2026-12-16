@@ -25,7 +25,7 @@ $ capa --rules /local/path/to/rules suspicious.exe
 
 You can download the standard set of rules as ZIP or TGZ archives from the [capa-rules release page](https://github.com/mandiant/capa-rules/releases).
 
-Note that you must use match the rules major version with the capa major version, i.e., use `v1` rules with `v1` of capa.
+Note that you must match the rules major version with the capa major version, i.e., use rules from the same major version as capa.
 This is so that new versions of capa can update rule syntax, such as by adding new fields and logic.
 
 Otherwise, using rules with a mismatched version of capa may lead to errors like:
