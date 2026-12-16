@@ -322,7 +322,7 @@ def render_rules(console: Console, doc: rd.ResultDocument):
         table.add_column(style="dim")
         table.add_column()
 
-        rows = []
+        rows: list[tuple[str, str | Text]] = []
 
         ns = rule.meta.namespace
         if ns:

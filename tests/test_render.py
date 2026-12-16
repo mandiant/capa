@@ -324,3 +324,35 @@ def test_render_dynamic_names_are_not_parsed_as_markup(renderer, scope):
         renderer.render_rules(console, doc)
 
     assert process_name in capture.get()
+
+
+def test_render_several_call_locations_are_not_parsed_as_markup():
+    process = capa.features.address.ProcessAddress(ppid=1, pid=2)
+    thread = capa.features.address.ThreadAddress(process=process, tid=3)
+    calls = [capa.features.address.DynamicCallAddress(thread=thread, id=i) for i in (4, 5)]
+    from_capa = capa.features.freeze.Address.from_capa
+    layout = rd.DynamicLayout(
+        processes=(
+            rd.ProcessLayout(
+                address=from_capa(process),
+                name="[/x.exe",
+                matched_threads=(
+                    rd.ThreadLayout(
+                        address=from_capa(thread),
+                        matched_calls=tuple(
+                            rd.CallLayout(address=from_capa(call), name="Foo(a]) -> [/]") for call in calls
+                        ),
+                    ),
+                ),
+            ),
+        )
+    )
+    console = Console(highlight=False, width=200)
+
+    with console.capture() as capture:
+        capa.render.vverbose.render_locations(console, layout, map(from_capa, calls), indent=0)
+
+    output = capture.get()
+    assert "[/x.exe{" in output
+    assert "a]," in output
+    assert "and 1 more..." in output
