@@ -18,6 +18,7 @@
 
 - fix: elffile: skip section headers with a missing sh_link target @Henglie #3209
 - rules: do not write the ruleset cache when enable_cache is false #3223
+- rules: reject unexpected keys next to a statement or feature in the same list item instead of silently ignoring them @Atul-Koundal
 - rules: store the rules cache in $XDG_CACHE_HOME/capa/, not $XDG_CACHE_HOME itself @Somay-kousis #3248
 - viv: don't extract offsets from SIB operands based on SP/BP, like [esp+4] @Somay-kousis #3249
 
@@ -27,6 +28,7 @@
 ### capa Explorer IDA Pro plugin
 
 ### Development
+- tests: add xfail tests for count() of regex and substring features, which never match #3259 @Atul-Koundal
 - tests: use user leaf function 0x401517 in mimikatz calls-from fixtures for IDA 9.5 compatibility @mr-tz
 - ci: key setup-uv cache on pyproject.toml in idalib-tests @mr-tz
 - tests: compare decoded freeze documents in snapshot tests so zlib-ng platforms pass @zxan #3229
