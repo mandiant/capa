@@ -1946,6 +1946,24 @@
     {
       "file": "nested_typeref",
       "location": "file",
+      "feature": "class: Android.OS.Build/VERSION",
+      "tags": ["dotnet"]
+    },
+    {
+      "file": "nested_typeref",
+      "location": "file",
+      "feature": "class: Android.Provider.ContactsContract/CommonDataKinds/Phone",
+      "tags": ["dotnet"]
+    },
+    {
+      "file": "nested_typeref",
+      "location": "file",
+      "feature": "class: Android.Provider.Telephony/Sms/Sent",
+      "tags": ["dotnet"]
+    },
+    {
+      "file": "nested_typeref",
+      "location": "file",
       "feature": "import: Android.OS.Build/VERSION::SdkInt",
       "tags": ["dotnet"]
     },
@@ -1958,7 +1976,7 @@
     {
       "file": "nested_typeref",
       "location": "file",
-      "feature": "import: Android.Provider.Telephony/Sent/Sent::ContentUri",
+      "feature": "import: Android.Provider.Telephony/Sms/Sent::ContentUri",
       "tags": ["dotnet"]
     },
     {
