@@ -12,14 +12,29 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from typing import Union, Literal, Optional, Annotated
+import math
+from typing import Any, Union, Literal, Optional, Annotated
 
-from pydantic import Field, BaseModel, ConfigDict
+from pydantic import Field, BaseModel, ConfigDict, PlainSerializer
 
 import capa.features.file
 import capa.features.insn
 import capa.features.common
 import capa.features.basicblock
+
+
+def serialize_number(value: Union[int, float]) -> Union[int, float, str]:
+    """
+    JSON has no NaN or infinity, so write them as the strings that pydantic reads back as floats.
+    """
+    if isinstance(value, float) and not math.isfinite(value):
+        if math.isnan(value):
+            return "NaN"
+        return "Infinity" if value > 0 else "-Infinity"
+    return value
+
+
+JsonNumber = Annotated[Union[int, float], PlainSerializer(serialize_number, return_type=Any, when_used="json")]
 
 
 class FeatureModel(BaseModel):
@@ -318,7 +333,7 @@ class PropertyFeature(FeatureModel):
 
 class NumberFeature(FeatureModel):
     type: Literal["number"] = "number"
-    number: Union[int, float]
+    number: JsonNumber
     description: Optional[str] = None
 
 
