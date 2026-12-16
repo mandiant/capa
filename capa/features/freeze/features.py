@@ -338,6 +338,8 @@ class PropertyFeature(FeatureModel):
 
 class NumberFeature(FeatureModel):
     type: Literal["number"] = "number"
+    # may be a float, including NaN and infinity, such as from .NET `ldc.r4` and `ldc.r8`.
+    # rules cannot match float numbers today, see: https://github.com/mandiant/capa/issues/3277
     number: JsonNumber
     description: Optional[str] = None
 
