@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import json
 import textwrap
 from pathlib import Path
 
@@ -166,6 +167,52 @@ def test_freeze_dump_omits_absent_description():
     # features without a description must not serialize as "description": null
     # see: https://github.com/mandiant/capa/issues/3100
     assert '"description":null' not in capa.features.freeze.dumps_static(EXTRACTOR)
+
+
+def test_freeze_nonfinite_number_roundtrip():
+    # .NET `ldc.r4` and `ldc.r8` can load NaN and infinity constants
+    # see: https://github.com/mandiant/capa/issues/3271
+    addr = AbsoluteVirtualAddress(0x401000)
+    extractor = capa.features.extractors.null.NullStaticFeatureExtractor(
+        base_address=addr,
+        sample_hashes=EXTRACTOR.get_sample_hashes(),
+        global_features=[],
+        file_features=[],
+        functions={
+            addr: capa.features.extractors.null.FunctionFeatures(
+                features=[],
+                basic_blocks={
+                    addr: capa.features.extractors.null.BasicBlockFeatures(
+                        features=[],
+                        instructions={
+                            addr: capa.features.extractors.null.InstructionFeatures(
+                                features=[
+                                    (addr, capa.features.insn.Number(float("nan"))),
+                                    (addr, capa.features.insn.Number(float("inf"))),
+                                    (addr, capa.features.insn.Number(float("-inf"))),
+                                    (addr, capa.features.insn.Number(1.5)),
+                                ],
+                            ),
+                        },
+                    ),
+                },
+            ),
+        },
+    )
+
+    doc = capa.features.freeze.dumps_static(extractor)
+
+    def reject_constant(name):
+        raise ValueError(f"non-standard JSON constant: {name}")
+
+    json.loads(doc, parse_constant=reject_constant)
+
+    reanimated = capa.features.freeze.loads_static(doc)
+    f = next(iter(reanimated.get_functions()))
+    bb = next(iter(reanimated.get_basic_blocks(f)))
+    insn = next(iter(reanimated.get_instructions(f, bb)))
+    values = {repr(feature.value) for feature, _ in reanimated.extract_insn_features(f, bb, insn)}
+    assert values == {"nan", "inf", "-inf", "1.5"}
 
 
 def roundtrip_feature(feature):
