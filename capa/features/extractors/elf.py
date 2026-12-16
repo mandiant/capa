@@ -952,8 +952,10 @@ def guess_os_from_ident_directive(elf: ELF) -> Optional[OS]:
 def guess_os_from_linker(elf: ELF) -> Optional[OS]:
     # search for recognizable dynamic linkers (interpreters)
     # for example, on linux, we see file paths like: /lib64/ld-linux-x86-64.so.2
+    # musl and uClibc use their own loader names, like:
+    # /lib/ld-musl-x86_64.so.1 and /lib/ld-uClibc.so.0
     linker = elf.linker
-    if linker and "ld-linux" in linker:
+    if linker and any(name in linker for name in ("ld-linux", "ld-musl-", "ld-uClibc", "ld64-uClibc")):
         return OS.LINUX
 
     return None
