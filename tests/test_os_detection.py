@@ -100,12 +100,14 @@ def test_elf_android_notes():
 
 
 def test_elf_uclibc_linker():
+    # linker: /lib/ld-uClibc.so.0, and all other guesses return None
     path = fixtures.CD / "data" / "c940e025c018a20536fd9c7a439bdb49cef192917f3eb5643092608a78fd278d.elf_"
     with path.open("rb") as f:
         assert capa.features.extractors.elf.detect_elf_os(f) == "linux"
 
 
 def test_elf_musl_linker():
+    # linker: /lib/ld-musl-x86_64.so.1, and all other guesses return None
     path = fixtures.CD / "data" / "hello-musl-x86_64.elf_"
     with path.open("rb") as f:
         assert capa.features.extractors.elf.detect_elf_os(f) == "linux"
