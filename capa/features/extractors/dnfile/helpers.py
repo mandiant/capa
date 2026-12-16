@@ -21,6 +21,7 @@ from typing import Union, Iterator, Optional
 from pathlib import Path
 
 import dnfile
+import pefile
 import dnfile.mdtable
 from dncil.cil.body import CilMethodBody
 from dncil.cil.error import MethodBodyFormatError
@@ -88,7 +89,7 @@ def read_dotnet_method_body(pe: dnfile.dnPE, row: dnfile.mdtable.MethodDefRow) -
     """read dotnet method body"""
     try:
         return CilMethodBody(DnfileMethodBodyReader(pe, row))
-    except MethodBodyFormatError as e:
+    except (MethodBodyFormatError, pefile.PEFormatError) as e:
         logger.debug("failed to parse managed method body @ 0x%08x (%s)", row.Rva, e)
         return None
 
