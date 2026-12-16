@@ -23,6 +23,7 @@ import capa.render.utils
 import capa.features.file
 import capa.features.insn
 import capa.render.default
+import capa.render.verbose
 import capa.features.common
 import capa.features.freeze
 import capa.render.vverbose
@@ -262,3 +263,38 @@ def test_render_default_returns_non_empty():
     assert output != ""
     assert "md5" in output
     assert "290934c61de9176ad682ffdd65f0a669" in output
+
+
+def test_render_dynamic_locations_keep_sample_strings_literal():
+    process = capa.features.address.ProcessAddress(ppid=1, pid=2)
+    thread = capa.features.address.ThreadAddress(process=process, tid=3)
+    call = capa.features.address.DynamicCallAddress(thread=thread, id=4)
+    from_capa = capa.features.freeze.Address.from_capa
+    layout = rd.DynamicLayout(
+        processes=(
+            rd.ProcessLayout(
+                address=from_capa(process),
+                name="[/].exe",
+                matched_threads=(
+                    rd.ThreadLayout(
+                        address=from_capa(thread),
+                        matched_calls=(rd.CallLayout(address=from_capa(call), name="Foo([/] text) -> [bold]"),),
+                    ),
+                ),
+            ),
+        )
+    )
+    console = Console(highlight=False, width=200)
+    address = from_capa(call)
+
+    with console.capture() as capture:
+        console.writeln(capa.render.verbose.render_process(layout, from_capa(process)))
+        console.writeln(capa.render.verbose.render_thread(layout, from_capa(thread)))
+        console.writeln(capa.render.verbose.render_span_of_calls(layout, [address]))
+        console.writeln(capa.render.verbose.render_call(layout, address))
+        console.writeln(capa.render.verbose.render_short_call(layout, address))
+
+    output = capture.get()
+    assert output.count("[/].exe{") == 4
+    assert output.count("[/] text,") == 2
+    assert output.count("-> [bold]") == 2
