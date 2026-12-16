@@ -2109,6 +2109,15 @@ class RuleSet:
             for feature in hashable_features:
                 rules_by_feature[feature].add(rule_name)
 
+                # OS.evaluate matches `os: any` against every OS (see #1323),
+                # so the index has to find the rule from either side of that match (see #3264).
+                if isinstance(feature, capa.features.common.OS):
+                    if feature.value == capa.features.common.OS_ANY:
+                        for os_name in capa.features.common.VALID_OS:
+                            rules_by_feature[capa.features.common.OS(os_name)].add(rule_name)
+                    else:
+                        rules_by_feature[capa.features.common.OS(capa.features.common.OS_ANY)].add(rule_name)
+
         if string_literal_entries:
             assert string_literal_automaton is not None
             for word, entries in string_literal_entries.items():
