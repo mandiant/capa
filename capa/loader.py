@@ -441,6 +441,7 @@ def get_extractor(
         import idapro
         import ida_auto
 
+        import capa.ida.helpers
         import capa.features.extractors.ida.extractor
 
         logger.debug("idalib: opening database...")
@@ -468,6 +469,10 @@ def get_extractor(
             logger.debug("idalib: waiting for analysis...")
             ida_auto.auto_wait()
             logger.debug("idalib: opened database.")
+
+        # ask IDA rather than parsing the input file, since the input may be an .idb or .i64
+        if input_format not in (FORMAT_SC32, FORMAT_SC64) and not capa.ida.helpers.is_supported_arch_type():
+            raise UnsupportedArchError()
 
         return capa.features.extractors.ida.extractor.IdaFeatureExtractor()
 
