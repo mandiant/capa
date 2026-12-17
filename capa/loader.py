@@ -254,6 +254,7 @@ def get_workspace(path: Path, input_format: str, sigpaths: list[Path]):
     # lazy import enables us to not require viv if user wants another backend.
     import envi.exc
     import viv_utils
+    import vivisect.exc
     import viv_utils.flirt
 
     logger.debug("generating vivisect workspace for: %s", path)
@@ -277,6 +278,8 @@ def get_workspace(path: Path, input_format: str, sigpaths: list[Path]):
             raise ValueError("unexpected format: " + input_format)
     except envi.exc.SegmentationViolation as e:
         raise CorruptFile(f"Invalid memory access during binary parsing: {e}") from e
+    except vivisect.exc.CorruptFile as e:
+        raise CorruptFile(str(e)) from e
     except Exception as e:
         # vivisect raises raw Exception instances, and we don't want
         # to do a subclass check via isinstance.
