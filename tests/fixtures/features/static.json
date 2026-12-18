@@ -1229,6 +1229,11 @@
           "backend": "viv",
           "mark": "skip",
           "reason": "vivisect loads this PIE at base 0x2000000"
+        },
+        {
+          "backend": "ghidra",
+          "mark": "skip",
+          "reason": "Ghidra does not load this PIE at base 0, so it has no function at 0x1189"
         }
       ]
     },
