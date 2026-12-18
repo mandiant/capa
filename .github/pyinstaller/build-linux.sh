@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Build the Linux standalone binary inside a manylinux_2_28 container (glibc 2.28).
-# PyInstaller bundles the interpreter and the system libraries of the build host,
-# so the build host's glibc is the oldest glibc on which the binary runs.
+# PyInstaller bundles the interpreter and its libraries, but not glibc.
+# These can need any glibc symbol version up to the one of the build host,
+# so the build host sets the oldest glibc that the binary supports.
 # The python-build-standalone interpreter that uv installs ships a shared libpython,
 # which PyInstaller requires and the manylinux interpreters in /opt/python lack.
 #

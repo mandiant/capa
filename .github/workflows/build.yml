@@ -12,7 +12,7 @@ on:
   workflow_dispatch: # manual trigger for testing
 
 env:
-  # the Linux binaries are built in this image, so they run on glibc >= 2.28
+  # we build the Linux binaries in this image, so they run on glibc >= 2.28
   MANYLINUX_IMAGE: quay.io/pypa/manylinux_2_28@sha256:0741e10a29ff0a5bbab6ac1a8066c26acaca2e0a29207f044ac3ebdae06a2632
   # glibc 2.28, the oldest glibc that the Linux binaries support
   GLIBC_CHECK_IMAGE: almalinux:8@sha256:768bedc30fe0a536adb0a65d2eddb7caad364e514fbddd0ae9e026975f590342

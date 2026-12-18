@@ -8,9 +8,9 @@ We use PyInstaller to create these packages.
 
 ### Linux Standalone installation
 
-The Linux standalone binaries need glibc 2.28 or newer.
-This includes Ubuntu 20.04, Debian 10, RHEL 8, AlmaLinux 8, Rocky Linux 8 and newer releases of these distributions.
-The binaries do not run on older distributions, such as Ubuntu 18.04 or CentOS 7.
+We build and test the Linux standalone binaries for glibc 2.28 and newer.
+Ubuntu 20.04, Debian 10, RHEL 8, AlmaLinux 8, Rocky Linux 8 and newer releases of these distributions have a supported glibc.
+We do not support older distributions, such as Ubuntu 18.04 or CentOS 7.
 
 ### MacOS Standalone installation
 
