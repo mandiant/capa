@@ -19,6 +19,7 @@
 - fix: elffile: skip section headers with a missing sh_link target @Henglie #3209
 - viv: accept only STT_FUNC and STT_GNU_IFUNC ELF symbols as function names @tryhard-26 #3182
 - rules: do not write the ruleset cache when enable_cache is false #3223
+- rules: reject unexpected keys next to a statement or feature in the same list item instead of silently ignoring them @Atul-Koundal
 - rules: store the rules cache in $XDG_CACHE_HOME/capa/, not $XDG_CACHE_HOME itself @Somay-kousis #3248
 - viv: don't extract offsets from SIB operands based on SP/BP, like [esp+4] @Somay-kousis #3249
 
