@@ -24,6 +24,7 @@
 
 ### capa Explorer Web
 - webui: compare result document versions numerically so v10+ JSON loads @999Havok #3237
+- webui: use the active analysis scope when parsing rule matches @vishal08456 #3262
 
 ### capa Explorer IDA Pro plugin
 
