@@ -1220,6 +1220,29 @@
       "explanation": "ELF section promoted from primary presence fixture"
     },
     {
+      "file": "055da8e6.elf",
+      "location": "function=0x1189",
+      "feature": "api: puts",
+      "explanation": "call through a .plt.sec thunk that starts with endbr64",
+      "marks": [
+        {
+          "backend": "viv",
+          "mark": "skip",
+          "reason": "vivisect loads this PIE at base 0x2000000"
+        },
+        {
+          "backend": "ghidra",
+          "mark": "skip",
+          "reason": "Ghidra does not load this PIE at base 0, so it has no function at 0x1189"
+        },
+        {
+          "backend": "binja",
+          "mark": "skip",
+          "reason": "Binary Ninja does not load this PIE at base 0, so it has no function at 0x1189"
+        }
+      ]
+    },
+    {
       "file": "bb38149.elf",
       "location": "file",
       "feature": "import: __android_log_print",
