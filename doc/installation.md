@@ -30,9 +30,9 @@ This method is appropriate for integrating capa in an existing project.
 This technique doesn't pull the default rule set. You can obtain rule releases from [capa-rules](https://github.com/mandiant/capa-rules/releases) and pass the directory to the entrypoint using `-r`. In the IDA Pro plugin you need to configure the rules directory path once.
 
 ```console
-$ wget https://github.com/mandiant/capa-rules/archive/refs/tags/v9.4.0.zip
-$ unzip v9.4.0.zip
-$ capa -r capa-rules-v9.4.0/ suspicious.exe
+$ wget https://github.com/mandiant/capa-rules/archive/refs/tags/v10.0.0.zip
+$ unzip v10.0.0.zip
+$ capa -r capa-rules-10.0.0/ suspicious.exe
 ```
 
 This technique also doesn't set up the default library identification [signatures](https://github.com/mandiant/capa/tree/master/sigs). You can pass the signature directory using the `-s` argument.
@@ -77,7 +77,7 @@ You'll find that the `capa.exe` (Windows) or `capa` (Linux/MacOS) executables in
 
 ##### venv [optional]
 
-For development, we recommend to use [venv](https://docs.python.org/3/tutorial/venv.html). It allows you to create a virtual environment: a self-contained directory tree that contains a Python installation for a particular version of Python, plus a number of additional packages. This approach avoids conflicts between the requirements of different applications on your computer. It also ensures that you don't overlook to add a new requirement to `setup.up` using a library already installed on your system.
+For development, we recommend using [venv](https://docs.python.org/3/tutorial/venv.html). It allows you to create a virtual environment: a self-contained directory tree that contains a Python installation for a particular version of Python, plus a number of additional packages. This approach avoids conflicts between the requirements of different applications on your computer. It also ensures that you don't overlook to add a new requirement to `pyproject.toml` using a library already installed on your system.
 
 To create an environment (in the parent directory, to avoid committing it by accident or messing with the linters), run: `$ python3 -m venv ../capa-env`
 
@@ -93,7 +93,7 @@ For more details about creating and using virtual environments, check out the [v
 
 When developing capa, please use the pinned dependencies found in `requirements.txt`.
 This ensures that everyone has the exact same, reproducible environment.
-Please install these dependencies before install capa (from source or from PyPI):
+Please install these dependencies before installing capa (from source or from PyPI):
 
 `$ pip install -r requirements.txt`
 
@@ -107,7 +107,7 @@ To install these development dependencies, run:
 - `$ pip install -e /local/path/to/src[dev]` or
 - `$ pip install -e /local/path/to/src[dev,scripts]` to also install all script dependencies
 
-We use [pre-commit](https://pre-commit.com/) so that its trivial to run the same linters & configuration locally as in CI.
+We use [pre-commit](https://pre-commit.com/) so that it's trivial to run the same linters & configuration locally as in CI.
 
 Run all linters like:
 

@@ -59,7 +59,7 @@ def get_default_cache_directory() -> Path:
 
     # ref: https://stackoverflow.com/a/8220141/87207
     if sys.platform.startswith(("linux", "freebsd", "openbsd", "netbsd", "dragonfly")):
-        directory = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache" / "capa"))
+        directory = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "capa"
     elif sys.platform == "darwin":
         directory = Path.home() / "Library" / "Caches" / "capa"
     elif sys.platform == "win32":
