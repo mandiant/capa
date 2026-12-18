@@ -114,5 +114,12 @@
             "sh_notes": "openbsd",
             "go_buildinfo": "openbsd"
         }
+    },
+    {
+        "path": "c9a85949f61102bc27df7739c05c03620ba4f711d90ac9d4e9edff117332fe2e.elf_",
+        "os": "linux",
+        "algorithms": {
+            "abi_versions_needed": "linux"
+        }
     }
 ]
