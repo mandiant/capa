@@ -48,7 +48,7 @@ def get_externs(ctx: dict[str, Any]) -> dict[int, Any]:
 def get_thunk_target(ea: int) -> int:
     """get the target of the thunk function that starts at the given address, or BADADDR"""
     if hasattr(idaapi, "calc_thunk_function_target"):
-        # IDA 9.4+
+        # IDA 9.4 adds calc_thunk_function_target and deprecates calc_thunk_func_target
         fi = idaapi.func_entry_info_t()
         if not idaapi.get_func_entry_info(fi, ea) or fi.start_ea != ea or not (fi.get_flags() & idaapi.FUNC_THUNK):
             return idaapi.BADADDR
