@@ -433,63 +433,91 @@ class ELF:
 
             return read_cstr(phdr.buf, 0)
 
+    def get_file_offset(self, vaddr: int) -> Optional[int]:
+        PT_LOAD = 0x1
+        for phdr in self.program_headers:
+            if phdr.type == PT_LOAD and phdr.vaddr <= vaddr < phdr.vaddr + phdr.filesz:
+                return phdr.offset + (vaddr - phdr.vaddr)
+        return None
+
     @property
     def versions_needed(self) -> dict[str, set[str]]:
-        # symbol version requirements are stored in the .gnu.version_r section,
-        # which has type SHT_GNU_verneed (0x6ffffffe).
+        # symbol version requirements are stored in the .gnu.version_r section.
+        # like the loader, we find them through the DT_VERNEED entry of the dynamic section,
+        # because section headers may be missing (for example, IDA doesn't load them).
         #
-        # this contains a linked list of ElfXX_Verneed structs,
+        # this contains a linked list of DT_VERNEEDNUM ElfXX_Verneed structs,
         # each referencing a linked list of ElfXX_Vernaux structs.
-        # strings are stored in the section referenced by the sh_link field of the section header.
+        # strings are stored in the dynamic string table (DT_STRTAB).
         # each Verneed struct contains a reference to the name of the library,
-        # each Vernaux struct contains a reference to the name of a symbol.
-        SHT_GNU_VERNEED = 0x6FFFFFFE
-        for shdr in self.section_headers:
-            if shdr.type != SHT_GNU_VERNEED:
-                continue
+        # each Vernaux struct contains a reference to the name of a version.
+        DT_VERNEED = 0x6FFFFFFE
+        DT_VERNEEDNUM = 0x6FFFFFFF
 
-            # the linked section contains strings referenced by the verneed structures.
-            linked_shdr = self.parse_section_header(shdr.link)
+        verneed_addr = None
+        verneed_num = None
+        for d_tag, d_val in self.dynamic_entries:
+            if d_tag == DT_VERNEED and verneed_addr is None:
+                verneed_addr = d_val
+            elif d_tag == DT_VERNEEDNUM and verneed_num is None:
+                verneed_num = d_val
 
-            versions_needed = collections.defaultdict(set)
+        if verneed_addr is None or verneed_num is None:
+            return {}
 
-            # read verneed structures from the start of the section
-            # until the vn_next link is 0x0.
-            # each entry describes a shared object that is required by this binary.
-            vn_offset = 0x0
-            while True:
-                # ElfXX_Verneed layout is the same on 32 and 64 bit
-                vn_version, vn_cnt, vn_file, vn_aux, vn_next = struct.unpack_from(
-                    self.endian + "HHIII", shdr.buf, vn_offset
-                )
-                if vn_version != 1:
-                    # unexpected format, don't try to keep parsing
+        verneed_offset = self.get_file_offset(verneed_addr)
+        if verneed_offset is None:
+            return {}
+
+        strtab = self.strtab
+        if not strtab:
+            return {}
+
+        versions_needed = collections.defaultdict(set)
+
+        # read up to DT_VERNEEDNUM verneed structures,
+        # until the vn_next link is 0x0.
+        # each entry describes a shared object that is required by this binary.
+        vn_offset = verneed_offset
+        for _ in range(verneed_num):
+            # ElfXX_Verneed layout is the same on 32 and 64 bit
+            self.f.seek(vn_offset)
+            vn_buf = self.f.read(0x10)
+            if len(vn_buf) != 0x10:
+                break
+
+            vn_version, vn_cnt, vn_file, vn_aux, vn_next = struct.unpack_from(self.endian + "HHIII", vn_buf, 0x0)
+            if vn_version != 1:
+                # unexpected format, don't try to keep parsing
+                break
+
+            # shared object names, like: "libdl.so.2"
+            so_name = read_cstr(strtab, vn_file)
+
+            # read vernaux structures linked from the verneed structure.
+            # there should be vn_cnt of these.
+            # each entry describes an ABI name required by the shared object.
+            vna_offset = vn_offset + vn_aux
+            for _ in range(vn_cnt):
+                # ElfXX_Vernaux layout is the same on 32 and 64 bit
+                self.f.seek(vna_offset)
+                vna_buf = self.f.read(0x10)
+                if len(vna_buf) != 0x10:
                     break
 
-                # shared object names, like: "libdl.so.2"
-                so_name = read_cstr(linked_shdr.buf, vn_file)
+                _, _, _, vna_name, vna_next = struct.unpack_from(self.endian + "IHHII", vna_buf, 0x0)
 
-                # read vernaux structures linked from the verneed structure.
-                # there should be vn_cnt of these.
-                # each entry describes an ABI name required by the shared object.
-                vna_offset = vn_offset + vn_aux
-                for _ in range(vn_cnt):
-                    # ElfXX_Vernaux layout is the same on 32 and 64 bit
-                    _, _, _, vna_name, vna_next = struct.unpack_from(self.endian + "IHHII", shdr.buf, vna_offset)
+                # ABI names, like: "GLIBC_2.2.5"
+                abi = read_cstr(strtab, vna_name)
+                versions_needed[so_name].add(abi)
 
-                    # ABI names, like: "GLIBC_2.2.5"
-                    abi = read_cstr(linked_shdr.buf, vna_name)
-                    versions_needed[so_name].add(abi)
+                vna_offset += vna_next
 
-                    vna_offset += vna_next
+            vn_offset += vn_next
+            if vn_next == 0:
+                break
 
-                vn_offset += vn_next
-                if vn_next == 0:
-                    break
-
-            return dict(versions_needed)
-
-        return {}
+        return dict(versions_needed)
 
     @property
     def dynamic_entries(self) -> Iterator[tuple[int, int]]:
@@ -547,13 +575,7 @@ class ELF:
         if strtab_size is None:
             return None
 
-        strtab_offset = None
-        for shdr in self.section_headers:
-            # the section header address should be defined
-            if shdr.addr and shdr.addr <= strtab_addr < shdr.addr + shdr.size:
-                strtab_offset = shdr.offset + (strtab_addr - shdr.addr)
-                break
-
+        strtab_offset = self.get_file_offset(strtab_addr)
         if strtab_offset is None:
             return None
 
