@@ -8,10 +8,9 @@ We use PyInstaller to create these packages.
 
 ### Linux Standalone installation
 
-The Linux Standalone binary has been built using GLIB 2.26.
-Consequently, it works when using GLIB >= 2.26.
-This requirement is satisfied by default in newer distribution such as Ubuntu >= 18, Debian >= 10, openSUSE >= 15.1 and CentOS >= 8.
-But the binary may not work in older distributions.
+The Linux standalone binaries need glibc 2.28 or newer.
+This includes Ubuntu 20.04, Debian 10, RHEL 8, AlmaLinux 8, Rocky Linux 8 and newer releases of these distributions.
+The binaries do not run on older distributions, such as Ubuntu 18.04 or CentOS 7.
 
 ### MacOS Standalone installation
 
