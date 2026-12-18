@@ -12,8 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import sys
 import textwrap
+import importlib
 from pathlib import Path
+from unittest.mock import MagicMock, patch
 
 import fixtures
 
@@ -189,6 +192,60 @@ def test_serialize_features():
         capa.features.insn.Property("System.IO.FileInfo::Length", access=capa.features.common.FeatureAccess.READ)
     )
     roundtrip_feature(capa.features.insn.Property("System.IO.FileInfo::Length"))
+
+
+def test_freeze_ida_ordinal_only_export(monkeypatch):
+    # IDA reports exports without a name (exported by ordinal only) with name=None.
+    # see: https://github.com/mandiant/capa/issues/3265
+    # stub the IDA modules so the extractor imports without IDA Pro.
+    # patch.dict restores sys.modules afterwards, dropping the stub-backed capa modules.
+    ida = {
+        name: MagicMock()
+        for name in (
+            "idc",
+            "idaapi",
+            "idautils",
+            "ida_ida",
+            "ida_nalt",
+            "ida_bytes",
+            "ida_funcs",
+            "ida_entry",
+            "ida_loader",
+            "ida_segment",
+            "netnode",
+        )
+    }
+    # (index, ordinal, ea, name)
+    ida["idautils"].Entries.return_value = [
+        (0, 1, 0x100066B8, None),
+        (1, 2, 0x10001000, "DllRegisterServer"),
+        (2, 3, 0x10002000, None),
+    ]
+    ida["ida_entry"].get_entry_forwarder.side_effect = {3: "KERNEL32.HeapAlloc"}.get
+
+    with patch.dict(sys.modules, ida):
+        for name in ("capa.ida.helpers", "capa.features.extractors.ida.helpers", "capa.features.extractors.ida.file"):
+            parent, _, child = name.rpartition(".")
+            sys.modules.pop(name, None)
+            if parent in sys.modules:
+                monkeypatch.delattr(sys.modules[parent], child, raising=False)
+        ida_file = importlib.import_module("capa.features.extractors.ida.file")
+        file_features = [(addr, feature) for feature, addr in ida_file.extract_file_export_names()]
+
+    extractor = capa.features.extractors.null.NullStaticFeatureExtractor(
+        base_address=AbsoluteVirtualAddress(0x10000000),
+        sample_hashes=EXTRACTOR.sample_hashes,
+        global_features=[],
+        file_features=file_features,
+        functions={},
+    )
+    compare_extractors(extractor, capa.features.freeze.loads_static(capa.features.freeze.dumps_static(extractor)))
+
+    assert sorted(set(extractor.extract_file_features())) == sorted({
+        (capa.features.file.Export("DllRegisterServer"), AbsoluteVirtualAddress(0x10001000)),
+        (capa.features.file.Export("kernel32.HeapAlloc"), AbsoluteVirtualAddress(0x10002000)),
+        (capa.features.common.Characteristic("forwarded export"), AbsoluteVirtualAddress(0x10002000)),
+    })
 
 
 def test_no_address_lt_irreflexivity():

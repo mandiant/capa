@@ -97,6 +97,10 @@ def extract_file_export_names() -> Iterator[tuple[Feature, Address]]:
     for _, ordinal, ea, name in idautils.Entries():
         forwarded_name = ida_entry.get_entry_forwarder(ordinal)
         if forwarded_name is None:
+            if not name:
+                # exported by ordinal only, like the pefile extractor, skip it.
+                # see: https://github.com/mandiant/capa/issues/3265
+                continue
             yield Export(name), AbsoluteVirtualAddress(ea)
         else:
             forwarded_name = capa.features.extractors.helpers.reformat_forwarded_export_name(forwarded_name)
