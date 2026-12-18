@@ -10,6 +10,7 @@
 set -euo pipefail
 
 export UV_PYTHON_PREFERENCE=only-managed
+# download from the python-build-standalone GitHub releases, not the uv default mirror
 export UV_PYTHON_INSTALL_MIRROR=https://github.com/astral-sh/python-build-standalone/releases/download
 
 uv venv --python "$1" --seed /tmp/venv
