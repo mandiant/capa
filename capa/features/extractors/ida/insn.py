@@ -45,6 +45,23 @@ def get_externs(ctx: dict[str, Any]) -> dict[int, Any]:
     return ctx["externs_cache"]
 
 
+def get_thunk_target(ea: int) -> int:
+    """get the target of the thunk function that starts at the given address, or BADADDR"""
+    if hasattr(idaapi, "calc_thunk_function_target"):
+        # IDA 9.4+
+        fi = idaapi.func_entry_info_t()
+        if not idaapi.get_func_entry_info(fi, ea) or fi.start_ea != ea or not (fi.get_flags() & idaapi.FUNC_THUNK):
+            return idaapi.BADADDR
+        target, _ = idaapi.calc_thunk_function_target(fi)
+        return target
+
+    f = idaapi.get_func(ea)
+    if not f or f.start_ea != ea or not (f.flags & idaapi.FUNC_THUNK):
+        return idaapi.BADADDR
+    target, _ = idaapi.calc_thunk_func_target(f)
+    return target
+
+
 def check_for_api_call(insn: idaapi.insn_t, funcs: dict[int, Any]) -> Optional[tuple[str, str]]:
     """check instruction for API call"""
     info = None
@@ -60,7 +77,10 @@ def check_for_api_call(insn: idaapi.insn_t, funcs: dict[int, Any]) -> Optional[t
                 # thunks may be marked as data refs
                 ref = tuple(idautils.DataRefsFrom(ref))[0]
             except IndexError:
-                break
+                # thunks may start with an instruction that has no refs, like endbr64 in .plt.sec
+                ref = get_thunk_target(ref)
+                if ref == idaapi.BADADDR:
+                    break
 
         info = funcs.get(ref)
         if info:

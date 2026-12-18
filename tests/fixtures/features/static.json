@@ -1220,6 +1220,19 @@
       "explanation": "ELF section promoted from primary presence fixture"
     },
     {
+      "file": "055da8e6.elf",
+      "location": "function=0x1189",
+      "feature": "api: puts",
+      "explanation": "call through a .plt.sec thunk that starts with endbr64",
+      "marks": [
+        {
+          "backend": "viv",
+          "mark": "skip",
+          "reason": "vivisect loads this PIE at base 0x2000000"
+        }
+      ]
+    },
+    {
       "file": "bb38149.elf",
       "location": "file",
       "feature": "import: __android_log_print",
