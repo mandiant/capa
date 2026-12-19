@@ -16,6 +16,7 @@ import io
 import os
 import sys
 import gzip
+import zlib
 import ctypes
 import logging
 import tempfile
@@ -23,7 +24,7 @@ import contextlib
 import importlib.util
 from typing import BinaryIO, Iterator, NoReturn
 from pathlib import Path
-from zipfile import ZipFile
+from zipfile import ZipFile, BadZipFile
 from datetime import datetime
 
 import msgspec.json
@@ -198,9 +199,18 @@ def load_one_jsonl_from_path(jsonl_path: Path):
 
 
 def get_format_from_report(sample: Path) -> str:
+    try:
+        return _get_format_from_report(sample)
+    except (StopIteration, EOFError, BadZipFile, zlib.error, UnicodeDecodeError, msgspec.DecodeError) as e:
+        # an empty, truncated or otherwise malformed report is not a supported input
+        logger.debug("failed to read report %s: %s", sample, e)
+        return FORMAT_UNKNOWN
+
+
+def _get_format_from_report(sample: Path) -> str:
     if sample.name.endswith((".log", ".log.gz")):
         line = load_one_jsonl_from_path(sample)
-        if "Plugin" in line:
+        if isinstance(line, dict) and "Plugin" in line:
             return FORMAT_DRAKVUF
     elif sample.name.endswith(".zip"):
         with ZipFile(sample, "r") as zipfile:
@@ -210,6 +220,8 @@ def get_format_from_report(sample: Path) -> str:
                 return FORMAT_VMRAY
     elif sample.name.endswith((".json", ".json_", ".json.gz")):
         report = load_json_from_path(sample)
+        if not isinstance(report, dict):
+            return FORMAT_UNKNOWN
         if "CAPE" in report:
             return FORMAT_CAPE
         if "target" in report and "info" in report and "behavior" in report:
