@@ -666,6 +666,62 @@ def pop_statement_description_entry(d):
     return description["description"]
 
 
+# top-level Go standard library packages, whose functions show up in ELF symbol
+# tables as "<package>.<function>", like os.Getenv. these are not DLL-prefixed
+# API names and must not be trimmed.
+GO_STDLIB_PACKAGES = frozenset({
+    "archive",
+    "bufio",
+    "bytes",
+    "cmp",
+    "compress",
+    "container",
+    "context",
+    "crypto",
+    "database",
+    "debug",
+    "embed",
+    "encoding",
+    "errors",
+    "expvar",
+    "flag",
+    "fmt",
+    "go",
+    "hash",
+    "html",
+    "image",
+    "index",
+    "io",
+    "iter",
+    "log",
+    "maps",
+    "math",
+    "mime",
+    "net",
+    "os",
+    "path",
+    "plugin",
+    "reflect",
+    "regexp",
+    "runtime",
+    "slices",
+    "sort",
+    "strconv",
+    "strings",
+    "structs",
+    "sync",
+    "syscall",
+    "testing",
+    "text",
+    "time",
+    "unicode",
+    "unique",
+    "unsafe",
+    "uuid",
+    "weak",
+})
+
+
 def trim_dll_part(api: str) -> str:
     # ordinal imports, like ws2_32.#1, keep dll
     if ".#" in api:
@@ -675,7 +731,10 @@ def trim_dll_part(api: str) -> str:
     if api.count(".") == 1:
         if "::" not in api:
             # skip System.Convert::FromBase64String
-            api = api.split(".")[1]
+            module, _, symbol = api.partition(".")
+            # keep Go package-qualified names like os.Getenv and os/exec.Command
+            if "/" not in module and module not in GO_STDLIB_PACKAGES:
+                api = symbol
     return api
 
 
