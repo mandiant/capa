@@ -874,6 +874,55 @@
     },
     {
       "file": "mimikatz",
+      "location": "function=0x44EDEF,bb=0x44EE5A,insn=0x44EE5A",
+      "feature": "string: LIGHT",
+      "explanation": "issue #227: string referenced through an indexed pointer table",
+      "marks": [
+        {
+          "backend": "viv",
+          "mark": "xfail",
+          "reason": "Vivisect does not yet extract strings referenced through indexed pointer tables; see #227"
+        }
+      ]
+    },
+    {
+      "file": "mimikatz",
+      "location": "function=0x44EDEF,bb=0x44EE5A,insn=0x44EE5A",
+      "feature": "string: SOUND",
+      "explanation": "issue #227: string referenced through an indexed pointer table",
+      "marks": [
+        {
+          "backend": "viv",
+          "mark": "xfail",
+          "reason": "Vivisect does not yet extract strings referenced through indexed pointer tables; see #227"
+        },
+        {
+          "backend": "ghidra",
+          "mark": "xfail",
+          "reason": "Ghidra does not extract this indexed pointer table string; see #227"
+        }
+      ]
+    },
+    {
+      "file": "mimikatz",
+      "location": "function=0x44EDEF,bb=0x44EE5A,insn=0x44EE5A",
+      "feature": "string: JINGLE_CLIPS",
+      "explanation": "issue #227: string referenced through an indexed pointer table",
+      "marks": [
+        {
+          "backend": "viv",
+          "mark": "xfail",
+          "reason": "Vivisect does not yet extract strings referenced through indexed pointer tables; see #227"
+        },
+        {
+          "backend": "ghidra",
+          "mark": "xfail",
+          "reason": "Ghidra does not extract this indexed pointer table string; see #227"
+        }
+      ]
+    },
+    {
+      "file": "mimikatz",
       "location": "function=0x46D6CE",
       "feature": "string: (null)",
       "explanation": "string referenced via direct memory reference"
