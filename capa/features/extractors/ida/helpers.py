@@ -292,7 +292,8 @@ def get_op_phrase_info(op: idaapi.op_t) -> dict:
     else:
         return {}
 
-    if (index == base == idautils.procregs.sp.reg) and (scale == 1):
+    sp_reg = get_procreg("sp")
+    if (sp_reg is not None) and (index == base == sp_reg) and (scale == 1):
         # HACK: This is a really ugly hack. For some reason, phrases of the form `[esp + ...]` (`sp`, `rsp` as well)
         # set both the `index` and the `base` to `esp`. This is not significant, as `esp` cannot be used as an
         # index, but it does cause issues with the parsing.
@@ -318,25 +319,34 @@ def is_op_offset(insn: idaapi.insn_t, op: idaapi.op_t) -> bool:
     return ida_bytes.is_off(flags, op.n)
 
 
+def get_procreg(name: str) -> Optional[int]:
+    """Return the register ID for a named procreg, or None if the architecture lacks it.
+
+    Some IDA processor modules (e.g., PowerPC and SPARC) do not expose procregs.sp or procregs.bp.
+    """
+    reg = getattr(idautils.procregs, name, None)
+    return reg.reg if reg is not None else None
+
+
 def is_sp_modified(insn: idaapi.insn_t) -> bool:
     """determine if instruction modifies SP, ESP, RSP"""
-    return any(
-        op.reg == idautils.procregs.sp.reg and is_op_write(insn, op)
-        for op in get_insn_ops(insn, target_ops=(idaapi.o_reg,))
-    )
+    sp_reg = get_procreg("sp")
+    if sp_reg is None:
+        return False
+    return any(op.reg == sp_reg and is_op_write(insn, op) for op in get_insn_ops(insn, target_ops=(idaapi.o_reg,)))
 
 
 def is_bp_modified(insn: idaapi.insn_t) -> bool:
     """check if instruction modifies BP, EBP, RBP"""
-    return any(
-        op.reg == idautils.procregs.bp.reg and is_op_write(insn, op)
-        for op in get_insn_ops(insn, target_ops=(idaapi.o_reg,))
-    )
+    bp_reg = get_procreg("bp")
+    if bp_reg is None:
+        return False
+    return any(op.reg == bp_reg and is_op_write(insn, op) for op in get_insn_ops(insn, target_ops=(idaapi.o_reg,)))
 
 
 def is_frame_register(reg: int) -> bool:
     """check if register is sp or bp"""
-    return reg in (idautils.procregs.sp.reg, idautils.procregs.bp.reg)
+    return reg in {r for r in (get_procreg("sp"), get_procreg("bp")) if r is not None}
 
 
 def get_insn_ops(insn: idaapi.insn_t, target_ops: Optional[tuple[Any]] = None) -> idaapi.op_t:
