@@ -14,14 +14,16 @@
 
 import io
 import logging
-from typing import Iterator
+from typing import Iterator, cast
 from pathlib import Path
 
+from elftools.elf.enums import ENUM_D_TAG
 from elftools.elf.dynamic import DynamicSegment
 from elftools.elf.elffile import ELFFile
 from elftools.elf.sections import Symbol, SymbolTableSection
 from elftools.elf.sections import Section as ELFSection
 from elftools.elf.segments import Segment
+from elftools.elf.relocation import RelocationTable, RelrRelocationTable
 from elftools.common.exceptions import ELFError
 
 import capa.features.extractors.common
@@ -123,6 +125,54 @@ def extract_file_export_names(elf: ELFFile, **kwargs):
             yield Export(symbol.name), AbsoluteVirtualAddress(symbol.entry.st_value)
 
 
+def get_relocation_tables(segment: DynamicSegment) -> dict[str, RelocationTable | RelrRelocationTable]:
+    # pyelftools calls bare next() for each relocation table's companion size /
+    # entry-size tags. If any companion tag is absent, StopIteration escapes
+    # extract_file_import_names() as RuntimeError under PEP 479. Fall back to
+    # loading each complete table individually so valid tables are preserved.
+    try:
+        return cast(dict[str, RelocationTable | RelrRelocationTable], segment.get_relocation_tables())
+    except UnicodeDecodeError as e:
+        logger.debug("failed to read dynamic relocation tables: %s", e)
+        return {}
+    except StopIteration as e:
+        logger.debug("dynamic relocation table missing companion tag: %s", e)
+
+    def _first_tag_val(tag_name: str) -> int | None:
+        tag = next(segment.iter_tags(tag_name), None)
+        return None if tag is None else int(tag["d_val"])
+
+    result: dict[str, RelocationTable | RelrRelocationTable] = {}
+    for name, table_tag, size_tag, ent_tag, is_rela in (
+        ("REL", "DT_REL", "DT_RELSZ", "DT_RELENT", False),
+        ("RELA", "DT_RELA", "DT_RELASZ", "DT_RELAENT", True),
+        ("RELR", "DT_RELR", "DT_RELRSZ", "DT_RELRENT", None),
+        ("JMPREL", "DT_JMPREL", "DT_PLTRELSZ", "DT_PLTREL", None),
+    ):
+        if not list(segment.iter_tags(table_tag)):
+            continue
+        _, table_offset = segment.get_table_offset(table_tag)
+        table_size = _first_tag_val(size_tag)
+        ent_val = _first_tag_val(ent_tag)
+        if table_offset is None or table_size is None or ent_val is None:
+            logger.debug("skipping %s relocation table: missing %s or %s", name, size_tag, ent_tag)
+            continue
+        if name == "RELR":
+            result[name] = RelrRelocationTable(segment.elffile, table_offset, table_size, ent_val)
+        elif name == "JMPREL":
+            result[name] = RelocationTable(segment.elffile, table_offset, table_size, ent_val == ENUM_D_TAG["DT_RELA"])
+        else:
+            table = RelocationTable(segment.elffile, table_offset, table_size, bool(is_rela))
+            if table.entry_size != ent_val:
+                logger.debug(
+                    "skipping %s relocation table: expected %s=%d, got %d", name, ent_tag, ent_val, table.entry_size
+                )
+                continue
+            result[name] = table
+
+    return result
+
+
 def extract_file_import_names(elf: ELFFile, **kwargs):
     symbol_name_by_index: dict[int, str] = {}
 
@@ -156,10 +206,8 @@ def extract_file_import_names(elf: ELFFile, **kwargs):
         if not isinstance(segment, DynamicSegment):
             continue
 
-        try:
-            relocation_tables = segment.get_relocation_tables()
-        except UnicodeDecodeError as e:
-            logger.debug("failed to read dynamic relocation tables: %s", e)
+        relocation_tables = get_relocation_tables(segment)
+        if not relocation_tables:
             continue
 
         logger.debug("Dynamic Segment contains %s relocation tables:", len(relocation_tables))
