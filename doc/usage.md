@@ -46,5 +46,8 @@ Please check out the [capa explorer documentation](/capa/ida/plugin/README.md).
 ### save time by reusing .viv files
 Set the environment variable `CAPA_SAVE_WORKSPACE` to instruct the underlying analysis engine to 
 cache its intermediate results to the file system. For example, vivisect will create `.viv` files.
-Subsequently, capa may run faster when reprocessing the same input file.
+Existing `.viv` files are ignored by default; to reuse a cached workspace, also set
+`CAPA_LOAD_VIV_WORKSPACE=1`. Loading `.viv` files uses pickle deserialization, so only enable
+`CAPA_LOAD_VIV_WORKSPACE` for files you created and trust.
+With both variables set, capa may run faster when reprocessing the same input file.
 This is particularly useful during rule development as you repeatedly test a rule against a known sample.
