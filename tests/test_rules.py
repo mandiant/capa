@@ -1335,6 +1335,7 @@ def test_trim_dll_part_keeps_go_api_names():
     assert capa.rules.trim_dll_part("os.Getenv") == "os.Getenv"
     assert capa.rules.trim_dll_part("fmt.Println") == "fmt.Println"
     assert capa.rules.trim_dll_part("os/exec.Command") == "os/exec.Command"
+    assert capa.rules.trim_dll_part("uuid.New") == "uuid.New"
     # a module-prefixed name that is not a Go package still trims.
     assert capa.rules.trim_dll_part("main.foo") == "foo"
 
@@ -1359,3 +1360,22 @@ def test_rule_api_go_names_match_extracted_features():
         feature = capa.features.insn.API(name)
         assert feature in rule.extract_all_features()
         assert rule.evaluate({feature: {capa.features.address.NO_ADDRESS}})
+
+    # count(api(...)) trims API names through a separate code path (see #3308).
+    count_rule = capa.rules.Rule.from_yaml(
+        textwrap.dedent(
+            """
+            rule:
+                meta:
+                    name: go api os.Getenv counted
+                    scopes:
+                        static: function
+                        dynamic: call
+                features:
+                    - count(api(os.Getenv)): 2
+            """
+        )
+    )
+    os_getenv = capa.features.insn.API("os.Getenv")
+    address = capa.features.address.AbsoluteVirtualAddress
+    assert count_rule.evaluate({os_getenv: {address(0x1000), address(0x2000)}})

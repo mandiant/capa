@@ -717,6 +717,7 @@ GO_STDLIB_PACKAGES = frozenset({
     "unicode",
     "unique",
     "unsafe",
+    "uuid",
     "weak",
 })
 
