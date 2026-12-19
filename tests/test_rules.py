@@ -19,6 +19,7 @@ import pytest
 
 import capa.rules
 import capa.engine
+import capa.features.insn
 import capa.features.common
 import capa.features.address
 from capa.features.file import FunctionName
@@ -1321,3 +1322,40 @@ def test_circular_dependency():
     ]
     with pytest.raises(capa.rules.InvalidRule):
         list(capa.rules.get_rules_and_dependencies(rules, rules[0].name))
+
+
+def test_trim_dll_part_keeps_go_api_names():
+    # Windows DLL-prefixed API names still drop the DLL part for matching.
+    assert capa.rules.trim_dll_part("kernel32.CreateFileA") == "CreateFileA"
+    # .NET names are left alone.
+    assert capa.rules.trim_dll_part("System.Convert::FromBase64String") == "System.Convert::FromBase64String"
+    # ordinal imports keep the DLL.
+    assert capa.rules.trim_dll_part("ws2_32.#1") == "ws2_32.#1"
+    # Go package-qualified symbols have no DLL part to trim.
+    assert capa.rules.trim_dll_part("os.Getenv") == "os.Getenv"
+    assert capa.rules.trim_dll_part("fmt.Println") == "fmt.Println"
+    assert capa.rules.trim_dll_part("os/exec.Command") == "os/exec.Command"
+    # a module-prefixed name that is not a Go package still trims.
+    assert capa.rules.trim_dll_part("main.foo") == "foo"
+
+
+def test_rule_api_go_names_match_extracted_features():
+    # Go symbols in the ELF symbol table are package-qualified, like os.Getenv (see #3308).
+    for name in ("os.Getenv", "os/exec.Command"):
+        rule = capa.rules.Rule.from_yaml(
+            textwrap.dedent(
+                f"""
+                rule:
+                    meta:
+                        name: go api {name}
+                        scopes:
+                            static: function
+                            dynamic: call
+                    features:
+                        - api: {name}
+                """
+            )
+        )
+        feature = capa.features.insn.API(name)
+        assert feature in rule.extract_all_features()
+        assert rule.evaluate({feature: {capa.features.address.NO_ADDRESS}})
