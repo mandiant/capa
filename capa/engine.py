@@ -233,11 +233,23 @@ class Range(Statement):
         capa.perf.counters["evaluate.feature"] += 1
         capa.perf.counters["evaluate.feature.range"] += 1
 
-        count = len(features.get(self.child, []))
+        if isinstance(self.child, capa.features.common.Bytes):
+            # bytes features match by prefix, see Bytes.evaluate().
+            # So, count every location whose extracted bytes start with the requested prefix.
+            count = 0
+            locations = []
+            for feature, feature_locations in features.items():
+                if isinstance(feature, capa.features.common.Bytes) and feature.value.startswith(self.child.value):
+                    count += len(feature_locations)
+                    locations.extend(feature_locations)
+        else:
+            locations = features.get(self.child, [])
+            count = len(locations)
+
         if self.min == 0 and count == 0:
             return Result(True, self, [])
 
-        return Result(self.min <= count <= self.max, self, [], locations=features.get(self.child))
+        return Result(self.min <= count <= self.max, self, [], locations=locations)
 
     def __str__(self):
         if self.max == ((1 << 64) - 1):

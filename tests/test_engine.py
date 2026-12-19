@@ -12,10 +12,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import textwrap
+
 import pytest
 
+import capa.rules
 import capa.features.address
 from capa.engine import Or
+from capa.features.common import Bytes
 from capa.features.insn import Number
 from capa.features.address import (
     ThreadAddress,
@@ -151,3 +155,41 @@ def test_dynamic_call_address_cross_type_eq():
 
     assert (call == ava) is False
     assert (ava == call) is False
+
+
+def _count_bytes_rule(prefix: str):
+    return capa.rules.Rule.from_yaml(
+        textwrap.dedent(
+            f"""
+            rule:
+              meta:
+                name: test rule
+                scopes:
+                  static: function
+                  dynamic: unsupported
+              features:
+                - and:
+                  - count(bytes({prefix})): 1
+            """
+        )
+    )
+
+
+def test_range_count_bytes_matches_prefix_like_bytes_feature():
+    # count(bytes(...)) should follow the same prefix-matching semantics as bytes:.
+    features = {Bytes(b"\x01\x02\x03\x04"): {ADDR1}}
+
+    assert _count_bytes_rule("01 02").evaluate(features)
+    assert _count_bytes_rule("01 02 03 04").evaluate(features)
+    assert not _count_bytes_rule("05 06").evaluate(features)
+
+
+def test_range_count_bytes_counts_all_prefix_matches():
+    features = {
+        Bytes(b"\x01\x02\x03\x04"): {ADDR1},
+        Bytes(b"\x01\x02\x05\x06"): {ADDR2},
+        Bytes(b"\x09\x08\x07\x06"): {ADDR3},
+    }
+
+    # two extracted bytes features start with 01 02, so a count of exactly one must fail.
+    assert not _count_bytes_rule("01 02").evaluate(features)
