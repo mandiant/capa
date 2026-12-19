@@ -16,10 +16,11 @@ import io
 import struct
 from pathlib import Path
 
+import pytest
 import fixtures
 from elftools.elf.elffile import ELFFile
 
-from capa.features.file import Export, Section
+from capa.features.file import Export, Import, Section
 from capa.features.common import FORMAT_ELF, Format
 from capa.features.extractors.elffile import ElfFeatureExtractor, extract_file_export_names, extract_file_import_names
 
@@ -179,3 +180,78 @@ def test_elffile_missing_shlink_section(tmp_path: Path):
     assert any(isinstance(feature, Format) and feature.value == FORMAT_ELF for feature, _ in features)
     assert any(isinstance(feature, Section) and feature.value == ".text" for feature, _ in features)
     assert extractor.get_base_address() is not None
+
+
+@pytest.mark.parametrize(
+    ("incomplete_table_tag", "present_companion_tag"),
+    [
+        (17, 19),  # DT_REL with DT_RELENT (missing DT_RELSZ)
+        (17, 18),  # DT_REL with DT_RELSZ (missing DT_RELENT)
+        (7, 9),  # DT_RELA with DT_RELAENT (missing DT_RELASZ)
+        (7, 8),  # DT_RELA with DT_RELASZ (missing DT_RELAENT)
+        (36, 37),  # DT_RELR with DT_RELRENT (missing DT_RELRSZ)
+        (36, 35),  # DT_RELR with DT_RELRSZ (missing DT_RELRENT)
+        (23, 20),  # DT_JMPREL with DT_PLTREL (missing DT_PLTRELSZ)
+        (23, 2),  # DT_JMPREL with DT_PLTRELSZ (missing DT_PLTREL)
+    ],
+)
+def test_elffile_missing_relocation_companion_tag(
+    tmp_path: Path, incomplete_table_tag: int, present_companion_tag: int
+):
+    # build a minimal section-header-less ELF64 containing one valid relocation
+    # table that references imported symbol "puts" alongside an incomplete table
+    # missing one of its required companion tags.
+    base = 0x10000
+    dyn_off, sym_off, str_off, rel_off, bad_rel_off = 0xC0, 0x180, 0x200, 0x240, 0x280
+    data = bytearray(0x300)
+    data[0:16] = b"\x7fELF\x02\x01\x01\x00" + bytes(8)
+    data[16:64] = (
+        struct.pack("<HHI", 3, 0x3E, 1)
+        + struct.pack("<QQQ", 0, 0x40, 0)
+        + struct.pack("<IHHHHHH", 0, 64, 56, 2, 64, 0, 0)
+    )
+
+    # Use a valid DT_JMPREL table when testing REL/RELA/RELR, and a valid DT_RELA
+    # table when testing an incomplete DT_JMPREL.
+    if incomplete_table_tag == 23:
+        valid_tags = [
+            (7, base + rel_off),  # DT_RELA
+            (8, 24),  # DT_RELASZ
+            (9, 24),  # DT_RELAENT
+        ]
+    else:
+        valid_tags = [
+            (23, base + rel_off),  # DT_JMPREL
+            (2, 24),  # DT_PLTRELSZ
+            (20, 7),  # DT_PLTREL = DT_RELA
+        ]
+
+    # Dynamic tags: STRTAB, SYMTAB, SYMENT, STRSIZE, valid reloc table, incomplete reloc table, NULL.
+    tags = [
+        (5, base + str_off),  # DT_STRTAB
+        (6, base + sym_off),  # DT_SYMTAB
+        (11, 24),  # DT_SYMENT
+        (10, 16),  # DT_STRSZ
+        *valid_tags,
+        (incomplete_table_tag, base + bad_rel_off),
+        (present_companion_tag, 24),
+        (0, 0),
+    ]
+    dyn_size = len(tags) * 16
+    data[0x40:0x78] = struct.pack("<IIQQQQQQ", 1, 5, 0, base, base, len(data), len(data), 0x1000)
+    data[0x78:0xB0] = struct.pack("<IIQQQQQQ", 2, 6, dyn_off, base + dyn_off, base + dyn_off, dyn_size, dyn_size, 8)
+    for idx, (tag, val) in enumerate(tags):
+        data[dyn_off + idx * 16 : dyn_off + (idx + 1) * 16] = struct.pack("<qQ", tag, val)
+
+    # Symbol 0 = STN_UNDEF, Symbol 1 = undefined STT_FUNC "puts".
+    data[sym_off + 24 : sym_off + 48] = struct.pack("<IBBHQQ", 1, 0x12, 0, 0, 0, 0)
+    data[str_off : str_off + 6] = b"\x00puts\x00"
+    # Valid RELA entry pointing at symbol 1.
+    data[rel_off : rel_off + 24] = struct.pack("<QQq", 0x4000, (1 << 32) | 7, 0)
+
+    path = tmp_path / f"missing_reloc_tag_{incomplete_table_tag}_{present_companion_tag}.elf"
+    path.write_bytes(bytes(data))
+
+    elf = ELFFile(io.BytesIO(path.read_bytes()))
+    imports = list(extract_file_import_names(elf))
+    assert any(isinstance(feat, Import) and feat.value == "puts" for feat, _ in imports)
