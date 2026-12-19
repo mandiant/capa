@@ -441,11 +441,6 @@
           "backend": "binja",
           "mark": "xfail",
           "reason": "Binary Ninja uses the LLIL operand index, which differs for loads; see #3241"
-        },
-        {
-          "backend": "ghidra",
-          "mark": "xfail",
-          "reason": "Ghidra does not extract this offset; see #3241"
         }
       ]
     },
@@ -474,11 +469,6 @@
           "backend": "binja",
           "mark": "xfail",
           "reason": "Binary Ninja extracts an offset from this indexed stack operand; see #3241"
-        },
-        {
-          "backend": "ghidra",
-          "mark": "xfail",
-          "reason": "Ghidra extracts an offset from this indexed stack operand; see #3241"
         }
       ]
     },
@@ -507,11 +497,6 @@
           "backend": "binja",
           "mark": "xfail",
           "reason": "Binary Ninja extracts an offset from this indexed stack operand; see #3241"
-        },
-        {
-          "backend": "ghidra",
-          "mark": "xfail",
-          "reason": "Ghidra extracts an offset from this indexed stack operand; see #3241"
         }
       ]
     },
@@ -534,7 +519,7 @@
         {
           "backend": "ghidra",
           "mark": "xfail",
-          "reason": "Ghidra does not extract this offset; see #3241"
+          "reason": "capa can't tell that rbp isn't the frame pointer here, so SP/BP are always excluded; see #3241"
         }
       ]
     },
