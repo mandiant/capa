@@ -16,7 +16,6 @@ from typing import Any, Iterator
 
 import ghidra
 from ghidra.program.model.lang import OperandType
-from ghidra.program.model.block import SimpleBlockModel
 
 import capa.features.extractors.helpers
 import capa.features.extractors.ghidra.helpers
@@ -416,32 +415,32 @@ def extract_function_indirect_call_characteristic_features(
             yield Characteristic("indirect call"), ih.address
 
 
-def check_nzxor_security_cookie_delta(
-    fh: ghidra.program.database.function.FunctionDB, insn: ghidra.program.database.code.InstructionDB
-):
+def is_security_cookie(
+    fh: ghidra.program.database.function.FunctionDB,
+    bb: ghidra.program.model.block.CodeBlock,
+    insn: ghidra.program.database.code.InstructionDB,
+) -> bool:
     """
-    Get the first and last blocks of the function
-    Check if insn within first addr of first bb + delta
-    Check if insn within last addr of last bb - delta
+    check if an instruction is related to security cookie checks
     """
+    # security cookie check should use SP or BP
+    reg = insn.getRegister(1)
+    if reg is None or reg.getName() not in ("ESP", "EBP", "RSP", "RBP"):
+        return False
 
-    model = SimpleBlockModel(capa.features.extractors.ghidra.helpers.get_current_program())
+    # expect security cookie init in first basic block within first bytes (instructions)
     insn_addr = insn.getAddress()
-    func_asv = fh.getBody()
+    if bb.contains(fh.getEntryPoint()) and insn_addr.subtract(bb.getMinAddress()) < SECURITY_COOKIE_BYTES_DELTA:
+        return True
 
-    first_addr = func_asv.getMinAddress()
-    if insn_addr < first_addr.add(SECURITY_COOKIE_BYTES_DELTA):
-        first_bb = model.getFirstCodeBlockContaining(first_addr, capa.features.extractors.ghidra.helpers.get_monitor())
-        if first_bb.contains(insn_addr):
-            return True
-
-    last_addr = func_asv.getMaxAddress()
-    if insn_addr > last_addr.add(SECURITY_COOKIE_BYTES_DELTA * -1):
-        last_bb = model.getFirstCodeBlockContaining(last_addr, capa.features.extractors.ghidra.helpers.get_monitor())
-        if last_bb.contains(insn_addr):
-            return True
-
-    return False
+    # ... or within last bytes (instructions) before a return
+    last_insn = (
+        capa.features.extractors.ghidra.helpers.get_current_program().getListing().getInstructions(bb, False).next()
+    )
+    return (
+        last_insn.getMnemonicString().startswith("RET")
+        and bb.getMaxAddress().subtract(insn_addr) < SECURITY_COOKIE_BYTES_DELTA
+    )
 
 
 def extract_insn_nzxor_characteristic_features(
@@ -454,11 +453,9 @@ def extract_insn_nzxor_characteristic_features(
 
     if "XOR" not in insn.getMnemonicString():
         return
-    if capa.features.extractors.ghidra.helpers.is_stack_referenced(insn):
-        return
     if capa.features.extractors.ghidra.helpers.is_zxor(insn):
         return
-    if check_nzxor_security_cookie_delta(f, insn):
+    if is_security_cookie(f, bb.inner, insn):
         return
     yield Characteristic("nzxor"), ih.address
 

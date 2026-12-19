@@ -26,6 +26,21 @@
       "tags": ["static"]
     },
     {
+      "key": "pma17-03",
+      "path": "data/Practical Malware Analysis Lab 17-03.exe_",
+      "tags": ["static"]
+    },
+    {
+      "key": "pma21-01",
+      "path": "data/Practical Malware Analysis Lab 21-01.exe_",
+      "tags": ["static"]
+    },
+    {
+      "key": "395eb",
+      "path": "data/395eb0ddd99d2c9e37b6d0b73485ee9c.exe_",
+      "tags": ["static"]
+    },
+    {
       "key": "7351f.elf",
       "path": "data/7351f8a40c5450557b24622417fc478d.elf_",
       "tags": ["elf", "static"]
@@ -969,6 +984,25 @@
       "file": "mimikatz",
       "location": "function=0x410DFC,bb=0x410F05,insn=0x410F12",
       "feature": "characteristic: nzxor"
+    },
+    {
+      "file": "pma17-03",
+      "location": "function=0x401340,bb=0x40135E,insn=0x401366",
+      "feature": "characteristic: nzxor",
+      "explanation": "xor al, [ebp+0x10]; decodes a buffer with a key passed on the stack"
+    },
+    {
+      "file": "395eb",
+      "location": "function=0x401030,bb=0x401030,insn=0x401042",
+      "feature": "characteristic: nzxor",
+      "explanation": "xor dl, bl; near the function start, but not a security cookie"
+    },
+    {
+      "file": "pma21-01",
+      "location": "function=0x1400010C0,bb=0x1400013D7,insn=0x1400013DE",
+      "feature": "characteristic: nzxor",
+      "expected": false,
+      "explanation": "xor rcx, rsp; security cookie check in a block that returns"
     },
     {
       "file": "kernel32-64",
