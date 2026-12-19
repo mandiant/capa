@@ -33,22 +33,91 @@ from capa.features.extractors.base_extractor import SampleHashes, StaticFeatureE
 logger = logging.getLogger(__name__)
 
 
+def _estimate_dynamic_symbol_count(segment: DynamicSegment) -> int:
+    """Estimate a bounded dynamic symbol count when hash tables are missing or zeroed."""
+    tab_ptr, tab_offset = segment.get_table_offset("DT_SYMTAB")
+    if tab_ptr is None or tab_offset is None:
+        return 0
+
+    sym_size = segment._symbol_size
+    if sym_size <= 0:
+        return 0
+
+    # Prefer an explicit symbol table section header covering DT_SYMTAB when present.
+    for section in iter_sections(segment.elffile):
+        if (
+            isinstance(section, SymbolTableSection)
+            and section["sh_addr"] == tab_ptr
+            and section["sh_entsize"] == sym_size
+        ):
+            return section.num_symbols()
+
+    # Otherwise bound DT_SYMTAB by the nearest strictly higher dynamic tag pointer
+    # or the end of the enclosing PT_LOAD segment.
+    nearest_ptr: int | None = None
+    for tag in segment.iter_tags():
+        tag_ptr = tag["d_ptr"]
+        if tag_ptr > tab_ptr and (nearest_ptr is None or tag_ptr < nearest_ptr):
+            nearest_ptr = tag_ptr
+
+    if nearest_ptr is None:
+        for load in iter_segments(segment.elffile):
+            if load["p_type"] != "PT_LOAD":
+                continue
+            start = load["p_vaddr"]
+            end = start + load["p_filesz"]
+            if start <= tab_ptr < end:
+                nearest_ptr = end
+                break
+
+    if nearest_ptr is None or nearest_ptr <= tab_ptr:
+        return 0
+
+    return (nearest_ptr - tab_ptr) // sym_size
+
+
+def _get_dynamic_strtab_size(segment: DynamicSegment) -> int | None:
+    strsz_tag = next(segment.iter_tags("DT_STRSZ"), None)
+    if strsz_tag is not None:
+        return int(strsz_tag["d_val"])
+    return None
+
+
 def iter_dynamic_symbols(segment: DynamicSegment) -> Iterator[tuple[int, Symbol]]:
     # pyelftools decodes dynamic symbol names strictly as UTF-8, so one invalid
-    # byte aborts the iteration. Skip unreadable symbols instead.
+    # byte aborts the iteration. A zeroed DT_GNU_HASH (e.g. after strip
+    # --remove-section=.gnu.hash) raises ValueError in max([]), and a zeroed
+    # DT_HASH returns 0 silently. Fall back to a bounded estimate in both cases.
+    used_fallback = False
     try:
         num_symbols = segment.num_symbols()
     except UnicodeDecodeError as e:
         logger.debug("failed to read dynamic symbol table: %s", e)
         return
+    except (ValueError, ELFError) as e:
+        logger.debug("failed to recover dynamic symbol count from hash table: %s", e)
+        num_symbols = _estimate_dynamic_symbol_count(segment)
+        used_fallback = True
 
+    if num_symbols == 0:
+        fallback_count = _estimate_dynamic_symbol_count(segment)
+        if fallback_count > 0:
+            logger.debug("dynamic hash table reported 0 symbols; falling back to bounded count %d", fallback_count)
+            num_symbols = fallback_count
+            used_fallback = True
+
+    strtab_size = _get_dynamic_strtab_size(segment) if used_fallback else None
     logger.debug("Dynamic segment contains %s symbols: ", num_symbols)
 
     for index in range(num_symbols):
         try:
-            yield index, segment.get_symbol(index)
-        except UnicodeDecodeError as e:
+            symbol = segment.get_symbol(index)
+        except (UnicodeDecodeError, ValueError, ELFError) as e:
             logger.debug("failed to read dynamic symbol at index %d: %s", index, e)
+            continue
+        if strtab_size is not None and not (0 <= symbol.entry.st_name < strtab_size):
+            continue
+        yield index, symbol
 
 
 def iter_sections(elf: ELFFile) -> Iterator[ELFSection]:

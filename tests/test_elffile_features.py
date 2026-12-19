@@ -179,3 +179,108 @@ def test_elffile_missing_shlink_section(tmp_path: Path):
     assert any(isinstance(feature, Format) and feature.value == FORMAT_ELF for feature, _ in features)
     assert any(isinstance(feature, Section) and feature.value == ".text" for feature, _ in features)
     assert extractor.get_base_address() is not None
+
+
+def _build_hash_elf(
+    hash_tag: int,
+    with_section_headers: bool = False,
+    include_oob_trailing_symbol: bool = False,
+) -> bytes:
+    """Build a minimal ELF64 with a zeroed DT_GNU_HASH or DT_HASH table."""
+    base = 0x10000
+    dyn_off, hash_off, sym_off, str_off, sh_off = 0xC0, 0x160, 0x180, 0x200, 0x280
+    shstrtab_off = 0x240
+    shstrtab = b"\x00.dynsym\x00.dynstr\x00.shstrtab\x00"
+    data = bytearray(0x400)
+
+    num_sh = 4 if with_section_headers else 0
+    sh_table_off = sh_off if with_section_headers else 0
+    shstrndx = 3 if with_section_headers else 0
+
+    data[0:16] = b"\x7fELF\x02\x01\x01\x00" + bytes(8)
+    data[16:64] = (
+        struct.pack("<HHI", 3, 0x3E, 1)
+        + struct.pack("<QQQ", 0, 0x40, sh_table_off)
+        + struct.pack("<IHHHHHH", 0, 64, 56, 2, 64, num_sh, shstrndx)
+    )
+    tags = [
+        (hash_tag, base + hash_off),
+        (5, base + str_off),  # DT_STRTAB
+        (6, base + sym_off),  # DT_SYMTAB
+        (11, 24),  # DT_SYMENT
+        (10, 16),  # DT_STRSZ (covers "\x00good\x00")
+        (0, 0),
+    ]
+    dyn_size = len(tags) * 16
+    data[0x40:0x78] = struct.pack("<IIQQQQQQ", 1, 5, 0, base, base, len(data), len(data), 0x1000)
+    data[0x78:0xB0] = struct.pack("<IIQQQQQQ", 2, 6, dyn_off, base + dyn_off, base + dyn_off, dyn_size, dyn_size, 8)
+    for idx, (tag, val) in enumerate(tags):
+        data[dyn_off + idx * 16 : dyn_off + (idx + 1) * 16] = struct.pack("<qQ", tag, val)
+
+    # Zeroed hash region (nbuckets == 0 for DT_GNU_HASH; nchains == 0 for DT_HASH).
+    data[hash_off : hash_off + 32] = bytes(32)
+
+    # Symbol 0 = STN_UNDEF, Symbol 1 = exported STT_FUNC "good".
+    data[sym_off + 24 : sym_off + 48] = struct.pack("<IBBHQQ", 1, 0x12, 0, 1, 0x2000, 0)
+    if include_oob_trailing_symbol:
+        # Symbol 2 sits after .dynsym's declared size (or points past DT_STRSZ) and
+        # must NOT be leaked as an export feature.
+        data[sym_off + 48 : sym_off + 72] = struct.pack("<IBBHQQ", 20, 0x12, 0, 1, 0x3000, 0)
+
+    data[str_off : str_off + 6] = b"\x00good\x00"
+    data[str_off + 20 : str_off + 26] = b"bogus\x00"
+
+    if with_section_headers:
+        data[shstrtab_off : shstrtab_off + len(shstrtab)] = shstrtab
+
+        def shdr(name, type_, flags, addr, offset, size, link, info, align, entsize):
+            return struct.pack("<IIQQQQIIQQ", name, type_, flags, addr, offset, size, link, info, align, entsize)
+
+        headers = [
+            shdr(0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+            shdr(1, 11, 2, base + sym_off, sym_off, 48, 2, 1, 8, 24),  # .dynsym: 2 symbols only
+            shdr(9, 3, 2, base + str_off, str_off, 16, 0, 0, 1, 0),  # .dynstr
+            shdr(17, 3, 0, 0, shstrtab_off, len(shstrtab), 0, 0, 1, 0),  # .shstrtab
+        ]
+        for idx, header in enumerate(headers):
+            start = sh_off + idx * 64
+            data[start : start + 64] = header
+
+    return bytes(data)
+
+
+def test_elffile_zeroed_gnu_hash_without_section_headers(tmp_path: Path):
+    # DT_GNU_HASH = 0x6FFFFEF5
+    path = tmp_path / "zero_gnu_hash.elf"
+    path.write_bytes(_build_hash_elf(0x6FFFFEF5, with_section_headers=False, include_oob_trailing_symbol=True))
+
+    extractor = ElfFeatureExtractor(path)
+    features = list(extractor.extract_file_features())
+    exports = {feat.value for feat, _ in features if isinstance(feat, Export)}
+
+    assert "good" in exports
+    assert "bogus" not in exports
+    assert any(isinstance(feat, Format) and feat.value == FORMAT_ELF for feat, _ in features)
+
+
+def test_elffile_zeroed_sysv_hash_recovers_symbols(tmp_path: Path):
+    # DT_HASH = 4
+    path = tmp_path / "zero_sysv_hash.elf"
+    path.write_bytes(_build_hash_elf(4, with_section_headers=False, include_oob_trailing_symbol=True))
+
+    elf = ELFFile(io.BytesIO(path.read_bytes()))
+    exports = {feat.value for feat, _ in extract_file_export_names(elf) if isinstance(feat, Export)}
+
+    assert "good" in exports
+    assert "bogus" not in exports
+
+
+def test_elffile_zeroed_gnu_hash_uses_dynsym_section_bound(tmp_path: Path):
+    path = tmp_path / "zero_gnu_hash_with_sh.elf"
+    path.write_bytes(_build_hash_elf(0x6FFFFEF5, with_section_headers=True, include_oob_trailing_symbol=True))
+
+    elf = ELFFile(io.BytesIO(path.read_bytes()))
+    exports = {feat.value for feat, _ in extract_file_export_names(elf) if isinstance(feat, Export)}
+
+    assert "good" in exports
+    assert "bogus" not in exports
