@@ -20,7 +20,6 @@ import copy
 import uuid
 import struct
 import logging
-import binascii
 import functools
 import collections
 from enum import Enum
@@ -560,7 +559,8 @@ DESCRIPTION_SEPARATOR = " = "
 def parse_bytes(s: str) -> bytes:
     try:
         b = bytes.fromhex(s.replace(" ", ""))
-    except binascii.Error:
+    except ValueError:
+        # `bytes.fromhex` raises a plain `ValueError` (not `binascii.Error`) for non-hex input
         raise InvalidRule(f'unexpected bytes value: must be a valid hex sequence: "{s}"')
 
     if len(b) > MAX_BYTES_FEATURE_SIZE:
@@ -569,6 +569,12 @@ def parse_bytes(s: str) -> bytes:
         )
 
     return b
+
+
+def expect_value_type(key: str, value, expected: type) -> None:
+    """raise InvalidRule if a parsed feature value is not of the type that the feature requires."""
+    if not isinstance(value, expected):
+        raise InvalidRule(f"unexpected {key} value type: {type(value)}, expected {expected.__name__}")
 
 
 def parse_description(s: Union[str, int, bytes], value_type: str, description=None):
@@ -882,7 +888,7 @@ def build_feature(
                     return Feature(value, description=description)
 
                 case capa.features.insn.API:
-                    assert isinstance(value, str)
+                    expect_value_type(key, value, str)
                     # users can specify an API name with or without the DLL part (e.g. `CreateFileA` or `kernel32.CreateFileA`)
                     # and capa matches only the API name part, not the DLL part.
                     # the DLL name is ignored, its essentially just for human-oriented documentation.
@@ -891,7 +897,7 @@ def build_feature(
                     return Feature(value, description=description)
 
                 case capa.features.insn.Mnemonic:
-                    assert isinstance(value, str)
+                    expect_value_type(key, value, str)
                     return Feature(value, description=description)
 
                 case capa.features.basicblock.BasicBlock:
@@ -903,11 +909,11 @@ def build_feature(
                     | capa.features.file.Section
                     | capa.features.file.FunctionName
                 ):
-                    assert isinstance(value, str)
+                    expect_value_type(key, value, str)
                     return Feature(value, description=description)
 
                 case capa.features.common.MatchedRule | capa.features.common.Characteristic:
-                    assert isinstance(value, str)
+                    expect_value_type(key, value, str)
                     return Feature(value, description=description)
 
                 case capa.features.common.StringFactory:
@@ -918,19 +924,19 @@ def build_feature(
                     )
 
                 case capa.features.common.Substring:
-                    assert isinstance(value, str)
+                    expect_value_type(key, value, str)
                     return Feature(value, description=description)
 
                 case capa.features.common.Class | capa.features.common.Namespace | capa.features.insn.Property:
-                    assert isinstance(value, str)
+                    expect_value_type(key, value, str)
                     return Feature(value, description=description)
 
                 case capa.features.common.Arch | capa.features.common.OS | capa.features.common.Format:
-                    assert isinstance(value, str)
+                    expect_value_type(key, value, str)
                     return Feature(value, description=description)
 
                 case capa.features.common.Bytes:
-                    assert isinstance(value, bytes)
+                    expect_value_type(key, value, bytes)
                     return Feature(value, description=description)
 
                 case _ as unreachable:
