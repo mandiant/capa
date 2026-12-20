@@ -21,6 +21,7 @@
 - rules: do not write the ruleset cache when enable_cache is false #3223
 - rules: store the rules cache in $XDG_CACHE_HOME/capa/, not $XDG_CACHE_HOME itself @Somay-kousis #3248
 - viv: don't extract offsets from SIB operands based on SP/BP, like [esp+4] @Somay-kousis #3249
+- main: report a clear error and exit code 12 when -t/--tag matches no rules, instead of an unexpected exception @Kaushik2210 #3313
 
 ### capa Explorer Web
 - webui: compare result document versions numerically so v10+ JSON loads @999Havok #3237
