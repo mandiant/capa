@@ -522,3 +522,36 @@ def test_string_literal_prefilter_shared_literal():
     _, matches = match([rule_regex, rule_search], feat, 0x0)
     assert "rule 1 shared literal" in matches
     assert "rule 2 shared literal" in matches
+
+
+@pytest.mark.parametrize(
+    "rule_os,sample_os",
+    [
+        ("windows", "any"),
+        ("any", "windows"),
+    ],
+)
+def test_match_os_any(rule_os, sample_os):
+    # `os: any` matches every OS, see #1323.
+    # the rule index must not drop a rule whose only indexed feature is an OS feature, see #3264.
+    rule = textwrap.dedent(f"""
+        rule:
+            meta:
+                name: test rule
+                scopes:
+                    static: basic block
+                    dynamic: call
+            features:
+                - and:
+                    - os: {rule_os}
+                    - string: /wbadmin(\\.exe)?\\s+delete\\s+catalog/i
+        """)
+    r = capa.rules.Rule.from_yaml(rule)
+
+    features = {
+        capa.features.common.OS(sample_os): {0x0},
+        capa.features.common.String("wbadmin delete catalog -quiet"): {0x1000},
+    }
+    # `match` checks that RuleSet.match finds the same rules as capa.engine.match
+    _, matches = match([r], features, 0x1000, scope=Scope.BASIC_BLOCK)
+    assert "test rule" in matches
