@@ -20,7 +20,7 @@ import json
 import zlib
 import logging
 from enum import Enum
-from typing import Union, Literal, TypeAlias
+from typing import Union, Literal, Optional, TypeAlias
 
 from pydantic import Field, BaseModel, ConfigDict
 
@@ -285,7 +285,17 @@ class BasicBlockFeatures(BaseModel):
 
 
 class FunctionFeatures(BaseModel):
+    """
+    args:
+        library_name: the recognized name of the function, when it is a library function
+          (e.g., matched by a FLIRT signature), otherwise None.
+
+    library_name is omitted from the document when None,
+    so documents written before this field existed are read as having no library functions.
+    """
+
     address: Address
+    library_name: Optional[str] = None
     features: tuple[FunctionFeature, ...]
     basic_blocks: tuple[BasicBlockFeatures, ...] = Field(alias="basic blocks")
     model_config = ConfigDict(populate_by_name=True)
@@ -427,9 +437,11 @@ def dumps_static(extractor: StaticFeatureExtractor, reproducible: bool = False) 
             )
 
         basic_blocks.sort(key=lambda bb: bb.address)
+        library_name = extractor.get_function_name(f.address) if extractor.is_library_function(f.address) else None
         function_features.append(
             FunctionFeatures(
                 address=faddr,
+                library_name=library_name,
                 features=tuple(ffeatures),
                 basic_blocks=basic_blocks,  # type: ignore[call-arg]  # pydantic alias "basic blocks" not recognized by type checkers
             )
@@ -592,6 +604,7 @@ def loads_static(s: str) -> StaticFeatureExtractor:
         file_features=[(f.address.to_capa(), f.feature.to_capa()) for f in freeze.features.file],
         functions={
             f.address.to_capa(): null.FunctionFeatures(
+                library_name=f.library_name,
                 features=[(fe.address.to_capa(), fe.feature.to_capa()) for fe in f.features],
                 basic_blocks={
                     bb.address.to_capa(): null.BasicBlockFeatures(

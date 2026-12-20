@@ -22,6 +22,7 @@
 - rules: store the rules cache in $XDG_CACHE_HOME/capa/, not $XDG_CACHE_HOME itself @Somay-kousis #3248
 - viv: don't extract offsets from SIB operands based on SP/BP, like [esp+4] @Somay-kousis #3249
 - ida: reject unsupported file formats and architectures before idalib analysis @williballenthin #3286
+- freeze: record library functions so that analyzing a frozen file skips them like analyzing the sample does #3317
 
 ### capa Explorer Web
 - webui: compare result document versions numerically so v10+ JSON loads @999Havok #3237
