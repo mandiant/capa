@@ -533,7 +533,12 @@ def ensure_input_exists_from_cli(args):
     except IOError as e:
         # per our research there's not a programmatic way to render the IOError with non-ASCII filename unless we
         # handle the IOError separately and reach into the args
-        logger.error("%s", e.args[0])
+        if e.errno is not None:
+            # open() failed, e.g. the input is a directory or isn't readable.
+            # then e.args is (errno, strerror), so e.args[0] would be only the number.
+            logger.error("%s: %s", e.strerror, args.input_file)
+        else:
+            logger.error("%s", e.args[0])
         raise ShouldExitError(E_MISSING_FILE) from e
 
 
