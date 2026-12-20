@@ -12,14 +12,34 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import math
 from typing import Union, Literal, Optional, Annotated
 
-from pydantic import Field, BaseModel, ConfigDict
+from pydantic import Field, BaseModel, ConfigDict, PlainSerializer
 
 import capa.features.file
 import capa.features.insn
 import capa.features.common
 import capa.features.basicblock
+
+
+def serialize_number(value: Union[int, float]) -> Union[int, float, str]:
+    """
+    JSON has no NaN or infinity, so write them as the strings that pydantic reads back as floats.
+
+    The freeze format holds float Number features, including NaN and infinity,
+    such as the constants that .NET `ldc.r4` and `ldc.r8` load.
+    Rules cannot match these features today, because the rule parser accepts only integer numbers.
+    see: https://github.com/mandiant/capa/issues/3277
+    """
+    if isinstance(value, float) and not math.isfinite(value):
+        if math.isnan(value):
+            return "NaN"
+        return "Infinity" if value > 0 else "-Infinity"
+    return value
+
+
+JsonNumber = Annotated[Union[int, float], PlainSerializer(serialize_number, when_used="json")]
 
 
 class FeatureModel(BaseModel):
@@ -318,7 +338,9 @@ class PropertyFeature(FeatureModel):
 
 class NumberFeature(FeatureModel):
     type: Literal["number"] = "number"
-    number: Union[int, float]
+    # may be a float, including NaN and infinity, such as from .NET `ldc.r4` and `ldc.r8`.
+    # rules cannot match float numbers today, see: https://github.com/mandiant/capa/issues/3277
+    number: JsonNumber
     description: Optional[str] = None
 
 
