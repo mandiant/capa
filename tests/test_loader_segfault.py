@@ -19,6 +19,7 @@ from unittest.mock import patch
 import pytest
 import envi.exc
 import fixtures
+import vivisect.exc
 
 from capa.loader import (
     CAPA_LOAD_VIV_WORKSPACE_ENV,
@@ -70,6 +71,21 @@ def test_segmentation_violation_handling():
         )
 
         with pytest.raises(CorruptFile, match="Invalid memory access"):
+            get_workspace(fake_path, FORMAT_ELF, [])
+
+
+def test_vivisect_corrupt_pe_handling():
+    """
+    Test that CorruptPeFile from vivisect is converted to a CorruptFile exception.
+
+    See #3258.
+    """
+    fake_path = Path("/tmp/fake_corrupt.exe")
+
+    with patch("capa.loader._load_viv_workspace") as mock_workspace:
+        mock_workspace.side_effect = vivisect.exc.CorruptPeFile("truncated PE header")
+
+        with pytest.raises(CorruptFile, match="truncated PE header"):
             get_workspace(fake_path, FORMAT_ELF, [])
 
 
