@@ -33,7 +33,7 @@ SUPPORTED_FLOG_VERSIONS = ("2",)
 class VMRayMonitorThread:
     tid: int  # thread ID assigned by OS
     monitor_id: int  # unique ID assigned to thread by VMRay
-    process_monitor_id: int  # unqiue ID assigned to containing process by VMRay
+    process_monitor_id: int  # unique ID assigned to containing process by VMRay
 
 
 @dataclass
@@ -137,7 +137,7 @@ class VMRayAnalysis:
 
         # VMRay may mark more than one file as the submission, e.g., when a compound ZIP file is used
         # both the ZIP file and embedded target file are marked as submissions. We have yet to find a
-        # guarenteed way to differentiate which is the actual submission, so we opt to choose the last
+        # guaranteed way to differentiate which is the actual submission, so we opt to choose the last
         # file that is marked as the submission for now
         for file_analysis in self.sv2.files.values():
             if not file_analysis.is_sample:

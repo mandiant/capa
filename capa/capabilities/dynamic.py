@@ -133,7 +133,7 @@ class SpanOfCallsMatcher:
 
         newly_encountered_rules = set(matches.keys()) - self.last_span_matches
 
-        # don't emit match results for rules seen during the immediately preceeding spans.
+        # don't emit match results for rules seen during the immediately preceding spans.
         #
         # This means that we won't emit duplicate matches when there are multiple spans
         #  that overlap a single matching event.

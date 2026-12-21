@@ -732,7 +732,7 @@ def build_feature(
     from a key-value pair, like ("number": "12 = Foo"), return a Feature (or Range or Statement).
     parses the description from the value, or uses the initial_description if provided.
 
-    returns: Feature usually, or Range for count(...) features, or Statement for COM-derived featues.
+    returns: Feature usually, or Range for count(...) features, or Statement for COM-derived features.
     """
     if key.startswith("count(") and key.endswith(")"):
         # e.g.:
@@ -2263,7 +2263,7 @@ class RuleSet:
         # When these features are the uncommon features used to filter rules, we have to evaluate the
         # feature frequently whenever a string/bytes feature is encountered. Its slow, but we can't
         # get around it. Reducing our reliance on regex/bytes feature and/or finding a way to
-        # index these can futher improve performance.
+        # index these can further improve performance.
         #
         # See the corresponding unstable tests in `test_match.py::test_index_features_*`.
 
@@ -2441,7 +2441,7 @@ class RuleSet:
 
         This matcher does not handle some edge cases:
           - top level NOT statements
-              - also top level counted features with zero occurances, like: `count(menmonic(mov)): 0`
+              - also top level counted features with zero occurrences, like: `count(mnemonic(mov)): 0`
           - nested NOT statements (NOT: NOT: foo)
 
         We should discourage/forbid these constructs from our rules and add lints for them.
