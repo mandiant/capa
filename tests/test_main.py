@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import re
 import gzip
 import json
 import textwrap
@@ -352,3 +353,35 @@ def test_main_cape_gzip():
         / "./data/dynamic/cape/v2.2/0000a65749f5902c4d82ffa701198038f0b4870b00a27cfca109f8f933476d82.json.gz"
     )
     assert capa.main.main([path]) == 0
+
+
+def test_main_vmray_verbose_call_scope_threads_are_sorted(tmp_path, capsys):
+    # verbose mode renders call matches by thread, and the threads must not come out in set iteration order
+    path = str(
+        fixtures.CD
+        / "./data/dynamic/vmray/93b2d1840566f45fab674ebc79a9d19c88993bcb645e0357f3cb584d16e7c795_min_archive.zip"
+    )
+
+    rules = tmp_path / "rules"
+    rules.mkdir()
+    (rules / "resolve-dns.yml").write_text(
+        textwrap.dedent("""
+        rule:
+          meta:
+            name: resolve DNS
+            authors:
+              - testing
+            scopes:
+              static: instruction
+              dynamic: call
+          features:
+            - api: GetAddrInfoW
+    """)
+    )
+
+    assert capa.main.main([path, "-v", "-r", str(rules)]) == 0
+
+    std = capsys.readouterr()
+    tids = [int(tid) for tid in re.findall(r"tid:(\d+)", std.out)]
+    # GetAddrInfoW is called from five threads of process 2176
+    assert tids == [2420, 2460, 2464, 2468, 2472]
