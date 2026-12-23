@@ -23,6 +23,7 @@ import capa.render.utils
 import capa.features.file
 import capa.features.insn
 import capa.render.default
+import capa.render.verbose
 import capa.features.common
 import capa.features.freeze
 import capa.render.vverbose
@@ -252,6 +253,27 @@ def test_render_vverbose_feature(feature, expected):
 
     output = capture.get().strip()
     assert output == expected
+
+
+@fixtures.parametrize(
+    "cname,expected",
+    [
+        # no arguments
+        ("GetTickCount() -> ret_val: 0x111349c", "GetTickCount() -> ret_val: 0x111349c"),
+        # parenthesis in an output parameter
+        (
+            'LoadStringW(uID: 0x122, cchBufferMax: 500) -> lpBuffer: "(UTC+01:00) Sarajevo, Skopje", ret_val: 0x2c',
+            'LoadStringW(\n  uID: 0x122,\n  cchBufferMax: 500,\n) -> lpBuffer: "(UTC+01:00) Sarajevo, Skopje", ret_val: 0x2c',
+        ),
+        # comma in a string argument
+        (
+            'WriteConsoleA(ConsoleHandle=0x7, Buffer="Sent = 6, Lost = 0 (0% loss),") -> 0x1',
+            'WriteConsoleA(\n  ConsoleHandle=0x7,\n  Buffer="Sent = 6, Lost = 0 (0% loss),",\n) -> 0x1',
+        ),
+    ],
+)
+def test_render_call_name(cname, expected):
+    assert capa.render.verbose._render_call_name(cname) == expected
 
 
 def test_render_default_returns_non_empty():

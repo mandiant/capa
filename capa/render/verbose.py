@@ -144,6 +144,51 @@ def render_span_of_calls(layout: rd.DynamicLayout, addrs: list[frz.Address]) -> 
         return f"{pname}{{pid:{call.thread.process.pid},tid:{call.thread.tid},calls:{{{','.join(call_ids)}}}}}"
 
 
+def _split_call_name(cname: str) -> tuple[str, list[str], str]:
+    """
+    split a call name like `Foo(a: 1, b: "x, (y)") -> 0x0` into its name, arguments, and the text after them.
+    commas and parentheses within quotes or nested parentheses don't end an argument.
+    """
+    fname, _, rest = cname.partition("(")
+
+    args: list[str] = []
+    start = 0
+    depth = 0
+    quoted = False
+    for i, c in enumerate(rest):
+        if c == '"':
+            quoted = not quoted
+        elif quoted:
+            continue
+        elif c == "(":
+            depth += 1
+        elif c == ")" and depth > 0:
+            depth -= 1
+        elif c == ")":
+            if args or i > start:
+                args.append(rest[start:i])
+            return fname, args, rest[i + 1 :]
+        elif c == "," and depth == 0 and rest.startswith(", ", i):
+            args.append(rest[start:i])
+            start = i + 2
+
+    # unbalanced quotes or parentheses, such as in binary buffers, so split naively
+    s, _, trailer = rest.rpartition(")")
+    return fname, s.split(", ") if s else [], trailer
+
+
+def _render_call_name(cname: str) -> str:
+    fname, args, rest = _split_call_name(cname)
+    if not args:
+        return f"{fname}(){rest}"
+
+    lines = [f"{fname}("]
+    for arg in args:
+        lines.append(f"  {arg},")
+    lines.append(f"){rest}")
+    return "\n".join(lines)
+
+
 def render_call(layout: rd.DynamicLayout, addr: frz.Address) -> str:
     call = addr.to_capa()
     assert isinstance(call, capa.features.address.DynamicCallAddress)
@@ -151,18 +196,8 @@ def render_call(layout: rd.DynamicLayout, addr: frz.Address) -> str:
     pname = _get_process_name(layout, frz.Address.from_capa(call.thread.process))
     cname = _get_call_name(layout, addr)
 
-    fname, _, rest = cname.partition("(")
-    args, _, rest = rest.rpartition(")")
-
-    s = []
-    s.append(f"{fname}(")
-    for arg in args.split(", "):
-        s.append(f"  {arg},")
-    s.append(f"){rest}")
-
-    newline = "\n"
     # Use default (non-dim) styling for API details so they remain readable in -vv output
-    return f"{pname}{{pid:{call.thread.process.pid},tid:{call.thread.tid},call:{call.id}}}\n{newline.join(s)}"
+    return f"{pname}{{pid:{call.thread.process.pid},tid:{call.thread.tid},call:{call.id}}}\n{_render_call_name(cname)}"
 
 
 def render_short_call(layout: rd.DynamicLayout, addr: frz.Address) -> str:
@@ -171,18 +206,8 @@ def render_short_call(layout: rd.DynamicLayout, addr: frz.Address) -> str:
 
     cname = _get_call_name(layout, addr)
 
-    fname, _, rest = cname.partition("(")
-    args, _, rest = rest.rpartition(")")
-
-    s = []
-    s.append(f"{fname}(")
-    for arg in args.split(", "):
-        s.append(f"  {arg},")
-    s.append(f"){rest}")
-
-    newline = "\n"
     # Use default (non-dim) styling for API details so they remain readable in -vv output
-    return f"call:{call.id}\n{newline.join(s)}"
+    return f"call:{call.id}\n{_render_call_name(cname)}"
 
 
 def render_static_meta(console: Console, meta: rd.StaticMetadata):
