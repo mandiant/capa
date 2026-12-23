@@ -186,6 +186,14 @@ def test_render_meta_maec():
         (capa.features.file.FunctionName("memcmp"), "function name: memcmp @ 0x401000"),
         (capa.features.common.Substring("foo"), "substring: foo"),
         (capa.features.common.Regex("^foo"), "regex: ^foo"),
+        # brackets must not be parsed as rich markup
+        (capa.features.common.Substring("[foo]"), "substring: [foo]"),
+        (capa.features.common.Regex("/ida[gqtuw]?64/i"), "regex: /ida[gqtuw]?64/i"),
+        (capa.features.common.Regex(r"/(^|[/\\])ida64/"), r"regex: /(^|[/\\])ida64/"),
+        (
+            capa.features.common.String("foo", description="b[c] = [/d]"),
+            'string: "foo" = b[c] = [/d] @ 0x401000',
+        ),
         (capa.features.common.String("foo"), 'string: "foo" @ 0x401000'),
         (capa.features.common.Class("BeanFactory"), "class: BeanFactory @ 0x401000"),
         (
@@ -252,6 +260,83 @@ def test_render_vverbose_feature(feature, expected):
 
     output = capture.get().strip()
     assert output == expected
+
+
+@fixtures.parametrize(
+    "statement,expected",
+    [
+        (rd.CompoundStatement(type="and", description="b[c] = [/d]"), "and: = b[c] = [/d]"),
+        (rd.SomeStatement(count=2, description="b[c] = [/d]"), "2 or more: = b[c] = [/d]"),
+        (
+            rd.SubscopeStatement(scope=capa.rules.Scope.BASIC_BLOCK, description="b[c] = [/d]"),
+            "basic block: = b[c] = [/d]",
+        ),
+        (
+            rd.RangeStatement(
+                min=2,
+                max=2,
+                child=capa.features.freeze.features.feature_from_capa(capa.features.common.String("x[abc]y")),
+                description="b[c] = [/d]",
+            ),
+            'count(string("x[abc]y")): 2 = b[c] = [/d]',
+        ),
+        (
+            rd.RangeStatement(
+                min=2,
+                max=2,
+                child=capa.features.freeze.features.feature_from_capa(
+                    capa.features.common.String("foo", description="b[c] = [/d]")
+                ),
+            ),
+            'count(string("foo" = b[c] = [/d])): 2',
+        ),
+    ],
+)
+def test_render_vverbose_statement_brackets(statement, expected):
+    console = Console(highlight=False)
+    match = rd.Match(
+        success=True,
+        node=rd.StatementNode(statement=statement),
+        children=(),
+        locations=(),
+        captures={},
+    )
+
+    with console.capture() as capture:
+        capa.render.vverbose.render_statement(console, rd.StaticLayout(functions=()), match, statement, indent=0)
+
+    assert capture.get().strip() == expected
+
+
+def test_render_vverbose_meta_brackets():
+    src = textwrap.dedent("""
+        rule:
+            meta:
+                name: test rule
+                authors:
+                    - user@domain.com
+                scopes:
+                    static: function
+                    dynamic: process
+                references:
+                    - https://example.com/[win7]-foo
+                description: b[c] = [/d]
+            features:
+                - number: 1
+        """)
+    rule = capa.rules.Rule.from_yaml(src)
+    doc = Mock()
+    doc.meta.flavor = rd.Flavor.STATIC
+    doc.meta.analysis = Mock(spec=rd.StaticAnalysis, layout=rd.StaticLayout(functions=()))
+    doc.rules = {"test rule": rd.RuleMatches(meta=rd.RuleMetadata.from_capa(rule), source=src, matches=())}
+    console = Console(highlight=False, width=200)
+
+    with console.capture() as capture:
+        capa.render.vverbose.render_rules(console, doc)
+
+    output = capture.get()
+    assert "https://example.com/[win7]-foo" in output
+    assert "b[c] = [/d]" in output
 
 
 def test_render_default_returns_non_empty():
