@@ -435,6 +435,13 @@ def get_extractor(
     elif backend == BACKEND_IDA:
         import capa.features.extractors.ida.idalib as idalib
 
+        if input_format not in (FORMAT_SC32, FORMAT_SC64):
+            if not is_supported_format(input_path):
+                raise UnsupportedFormatError()
+
+            if not is_supported_arch(input_path):
+                raise UnsupportedArchError()
+
         if not idalib.is_idalib_installed():
             raise RuntimeError("idalib not available.")
 
