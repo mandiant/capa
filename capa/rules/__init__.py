@@ -944,6 +944,16 @@ def build_statements(d, scopes: Scopes):
         raise InvalidRule("too many statements")
 
     key = list(d.keys())[0]
+
+    # the only key that may accompany a statement or feature is `description`.
+    # anything else would otherwise be silently ignored, such as a feature that is
+    # mistakenly indented into the same list item as another feature.
+    unexpected = [k for k in d if k != key and k != "description"]
+    if unexpected:
+        raise InvalidRule(
+            f"unexpected key `{unexpected[0]}` alongside `{key}`: each statement or feature must be its own list item"
+        )
+
     description = pop_statement_description_entry(d[key])
     if key == "and":
         return ceng.And(
