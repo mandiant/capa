@@ -16,6 +16,7 @@ import io
 import textwrap
 from unittest.mock import Mock
 
+import pytest
 import fixtures
 
 import capa.rules
@@ -23,6 +24,7 @@ import capa.render.utils
 import capa.features.file
 import capa.features.insn
 import capa.render.default
+import capa.render.verbose
 import capa.features.common
 import capa.features.freeze
 import capa.render.vverbose
@@ -262,3 +264,95 @@ def test_render_default_returns_non_empty():
     assert output != ""
     assert "md5" in output
     assert "290934c61de9176ad682ffdd65f0a669" in output
+
+
+@pytest.mark.parametrize("scope", ["process", "thread", "span of calls", "call"])
+@pytest.mark.parametrize("renderer", [capa.render.verbose, capa.render.vverbose])
+def test_render_dynamic_names_are_not_parsed_as_markup(renderer, scope):
+    # "[/x" + "a]" only form a tag once the names are joined
+    process_name = "[/x.exe :smile:"
+    process = capa.features.address.ProcessAddress(ppid=1, pid=2)
+    thread = capa.features.address.ThreadAddress(process=process, tid=3)
+    call = capa.features.address.DynamicCallAddress(thread=thread, id=4)
+    from_capa = capa.features.freeze.Address.from_capa
+    layout = rd.DynamicLayout(
+        processes=(
+            rd.ProcessLayout(
+                address=from_capa(process),
+                name=process_name,
+                matched_threads=(
+                    rd.ThreadLayout(
+                        address=from_capa(thread),
+                        matched_calls=(rd.CallLayout(address=from_capa(call), name="Foo(a]) -> [/]"),),
+                    ),
+                ),
+            ),
+        )
+    )
+    rule = capa.rules.Rule.from_yaml(
+        textwrap.dedent(f"""
+        rule:
+            meta:
+                name: test rule
+                authors:
+                    - user@domain.com
+                scopes:
+                    static: unsupported
+                    dynamic: {scope}
+            features:
+                - api: Foo
+        """)
+    )
+    location = {"process": process, "thread": thread}.get(scope, call)
+    match = rd.Match(
+        success=True,
+        node=rd.FeatureNode(feature=capa.features.freeze.features.feature_from_capa(capa.features.insn.API("Foo"))),
+        children=(),
+        locations=(from_capa(call),),
+        captures={},
+    )
+    rule_matches = rd.RuleMatches(
+        meta=rd.RuleMetadata.from_capa(rule), source="", matches=((from_capa(location), match),)
+    )
+    doc = Mock()
+    doc.meta.flavor = rd.Flavor.DYNAMIC
+    doc.meta.analysis = Mock(spec=rd.DynamicAnalysis, layout=layout)
+    doc.rules = {"test rule": rule_matches}
+    console = Console(highlight=False, width=200)
+
+    with console.capture() as capture:
+        renderer.render_rules(console, doc)
+
+    assert process_name in capture.get()
+
+
+def test_render_several_call_locations_are_not_parsed_as_markup():
+    process = capa.features.address.ProcessAddress(ppid=1, pid=2)
+    thread = capa.features.address.ThreadAddress(process=process, tid=3)
+    calls = [capa.features.address.DynamicCallAddress(thread=thread, id=i) for i in (4, 5)]
+    from_capa = capa.features.freeze.Address.from_capa
+    layout = rd.DynamicLayout(
+        processes=(
+            rd.ProcessLayout(
+                address=from_capa(process),
+                name="[/x.exe",
+                matched_threads=(
+                    rd.ThreadLayout(
+                        address=from_capa(thread),
+                        matched_calls=tuple(
+                            rd.CallLayout(address=from_capa(call), name="Foo(a]) -> [/]") for call in calls
+                        ),
+                    ),
+                ),
+            ),
+        )
+    )
+    console = Console(highlight=False, width=200)
+
+    with console.capture() as capture:
+        capa.render.vverbose.render_locations(console, layout, map(from_capa, calls), indent=0)
+
+    output = capture.get()
+    assert "[/x.exe{" in output
+    assert "a]," in output
+    assert "and 1 more..." in output
