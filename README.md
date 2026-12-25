@@ -98,8 +98,9 @@ More details on the web UI is available in the [capa Explorer Web README](https:
 
 # example
 
-In the above sample output, we run capa against an unknown binary (`suspicious.exe`),
-and the tool reports that the program can send HTTP requests, decode data via XOR and Base64,
+The terminal output at the top of this README shows capa running against a binary called `suspicious.exe`.
+This generic example is separate from the Explorer Web screenshot above and does not show Al-Khaser.
+The tool reports that the program can send HTTP requests, decode data via XOR and Base64,
 install services, and spawn new processes.
 Taken together, this makes us think that `suspicious.exe` could be a persistent backdoor.
 Therefore, our next analysis step might be to run `suspicious.exe` in a sandbox and try to recover the command and control server.
