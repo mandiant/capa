@@ -17,6 +17,7 @@
 ### Bug Fixes
 
 - fix: elffile: skip section headers with a missing sh_link target @Henglie #3209
+- dotnet: stop resolving nested type names at cycles in TypeRef and NestedClass metadata @williballenthin #3272
 - viv: accept only STT_FUNC and STT_GNU_IFUNC ELF symbols as function names @tryhard-26 #3182
 - rules: do not write the ruleset cache when enable_cache is false #3223
 - rules: store the rules cache in $XDG_CACHE_HOME/capa/, not $XDG_CACHE_HOME itself @Somay-kousis #3248
