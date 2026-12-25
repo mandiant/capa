@@ -1249,6 +1249,45 @@ def test_translate_com_features():
     assert set(com_features) == set(r.statement.get_children())
 
 
+@pytest.mark.parametrize(
+    "feature",
+    [
+        # wrong YAML types must be reported as InvalidRule, not a bare AssertionError
+        "mnemonic: 5",
+        "api: [CreateFileA]",
+        "export: 1.5",
+        "import: true",
+        "section: null",
+        "class: 5",
+        "namespace: [a]",
+        "substring: 5",
+        "characteristic: true",
+        "match: 5",
+        "function-name: 5",
+        # not a hex sequence: bytes.fromhex raises ValueError, not binascii.Error
+        "bytes: zz",
+        "bytes: '0x1'",
+        # YAML parses this as an integer, not a hex string
+        "bytes: 0x1",
+        "bytes: [1]",
+    ],
+)
+def test_invalid_feature_value_types(feature):
+    with pytest.raises(capa.rules.InvalidRule):
+        _ = capa.rules.Rule.from_yaml(
+            textwrap.dedent(f"""
+                rule:
+                    meta:
+                        name: test rule
+                        scopes:
+                            static: function
+                            dynamic: process
+                    features:
+                        - {feature}
+                """)
+        )
+
+
 def test_invalid_com_features():
     # test for unknown COM class
     with pytest.raises(capa.rules.InvalidRule):
