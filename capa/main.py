@@ -702,7 +702,11 @@ def get_rules_from_cli(args) -> RuleSet:
     )
 
     if hasattr(args, "tag") and args.tag:
-        rules = rules.filter_rules_by_meta(args.tag)
+        try:
+            rules = rules.filter_rules_by_meta(args.tag)
+        except capa.rules.InvalidRuleSet as e:
+            logger.error('no rules match the tag "%s"', args.tag)
+            raise ShouldExitError(E_INVALID_RULE) from e
         logger.debug("selected %d rules", len(rules))
         for i, r in enumerate(rules.rules, 1):
             logger.debug(" %d. %s", i, r)

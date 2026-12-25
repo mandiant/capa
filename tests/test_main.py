@@ -14,9 +14,11 @@
 
 import gzip
 import json
+import argparse
 import textwrap
 from pathlib import Path
 
+import pytest
 import fixtures
 
 import capa.main
@@ -58,6 +60,34 @@ def test_main_single_rule(tmpdir):
         ])
         == 0
     )
+
+
+def test_get_rules_from_cli_unmatched_tag(tmpdir, caplog):
+    # a tag that matches no rule should be reported as a rule error, not as an unexpected exception
+    rule_file = tmpdir.mkdir("capa").join("rule.yml")
+    rule_file.write(
+        textwrap.dedent("""
+        rule:
+            meta:
+                name: test rule
+                scopes:
+                    static: file
+                    dynamic: file
+                authors:
+                  - test
+            features:
+              - string: test
+        """)
+    )
+    args = argparse.Namespace(
+        rules=[Path(rule_file.strpath)], tag="no-such-tag", enable_cache=False, is_default_rules=False
+    )
+
+    with pytest.raises(capa.main.ShouldExitError) as exc_info:
+        capa.main.get_rules_from_cli(args)
+
+    assert exc_info.value.status_code == capa.main.E_INVALID_RULE
+    assert 'no rules match the tag "no-such-tag"' in caplog.text
 
 
 def test_main_non_ascii_filename(tmpdir, capsys):
