@@ -13,11 +13,13 @@
 # limitations under the License.
 
 import os
+import struct
 import logging
 import datetime
 import contextlib
-from typing import Optional
+from typing import Any, Optional
 from pathlib import Path
+from collections.abc import Iterator
 
 from rich.console import Console
 
@@ -198,9 +200,103 @@ def _is_probably_corrupt_pe(path: Path) -> bool:
     return False
 
 
+class _LazyArchModules:
+    """
+    Drop-in lazy replacement for the list returned by envi.getArchModules().
+
+    In vivisect <= 1.3.2, IMemory.__init__ eagerly constructs an
+    ArchitectureModule (and its register definitions) for every supported
+    architecture on every emulator instantiation. Upstream fixed this via
+    on-demand creation in vivisect/vivisect#681, which is not yet released
+    beyond 1.3.2 (see GH-1989).
+
+    Vivisect <= 1.3.2 indexes self.imem_archs by (arch & ARCH_MASK) >> 16,
+    assigns self.imem_archs[ARCH_DEFAULT] = archmod, and iterates over
+    self.imem_archs yielding architecture modules (e.g. in setEndian).
+    This container preserves all three operations while instantiating only
+    the architectures actually requested.
+    """
+
+    __slots__ = ("_cache", "_mem")
+
+    def __init__(self, mem: Any) -> None:
+        self._cache: dict[int, Any] = {}
+        self._mem = mem
+
+    def __getitem__(self, idx: int) -> Any:
+        if idx in self._cache:
+            return self._cache[idx]
+
+        import envi
+
+        if idx == envi.ARCH_DEFAULT:
+            return None
+
+        archid = idx << 16
+        adict = envi.arch_defs.get(archid)
+        if adict is None:
+            raise IndexError(idx)
+
+        try:
+            archmod = envi.getArchModule(adict.get("name"))
+        except envi.ArchNotImplemented:
+            archmod = None
+
+        if archmod is not None and getattr(self._mem, "bigend", envi.ENDIAN_LSB) != envi.ENDIAN_LSB:
+            archmod.setEndian(self._mem.bigend)
+
+        self._cache[idx] = archmod
+        return archmod
+
+    def __setitem__(self, idx: int, val: Any) -> None:
+        self._cache[idx] = val
+
+    def __iter__(self) -> Iterator[Any]:
+        return iter(self._cache.values())
+
+    def __len__(self) -> int:
+        return len(self._cache)
+
+
+def _patch_vivisect_arch_modules() -> bool:
+    """
+    Backport lazy IMemory.imem_archs initialization from vivisect/vivisect#681
+    when running against unpatched vivisect (<= 1.3.2).
+
+    Returns True if the patch was applied, or False if vivisect already uses
+    on-demand architecture loading (upstream fix or already patched).
+    """
+    import envi
+    import envi.memory
+
+    if getattr(envi.memory.IMemory.__init__, "_capa_lazy_imem_archs", False):
+        return False
+
+    # vivisect <= 1.3.2 populates IMemory.imem_archs eagerly as a list via
+    # envi.getArchModules(); upstream vivisect#681 uses an empty dict instead.
+    probe = envi.memory.IMemory()
+    if not isinstance(getattr(probe, "imem_archs", None), list):
+        return False
+
+    def _patched_imem_init(self: Any, arch: Optional[int] = None) -> None:
+        self.imem_psize = struct.calcsize("P")
+        self.bigend = envi.ENDIAN_LSB
+        self._supervisor = False
+        self.imem_archs = _LazyArchModules(self)
+        if arch is not None:
+            self.setMemArchitecture(arch)
+
+    _patched_imem_init._capa_lazy_imem_archs = True  # type: ignore[attr-defined]
+    envi.memory.IMemory.__init__ = _patched_imem_init  # type: ignore[method-assign]
+    logger.debug("applied lazy IMemory.imem_archs patch for vivisect (vivisect/vivisect#681)")
+    return True
+
+
 def _load_viv_workspace(path: Path, fmt: str):
     import vivisect
     import viv_utils
+
+    _patch_vivisect_arch_modules()
 
     detected_format = get_format(path)
     if detected_format not in (FORMAT_PE, FORMAT_ELF):
@@ -255,6 +351,8 @@ def get_workspace(path: Path, input_format: str, sigpaths: list[Path]):
     import envi.exc
     import viv_utils
     import viv_utils.flirt
+
+    _patch_vivisect_arch_modules()
 
     logger.debug("generating vivisect workspace for: %s", path)
 

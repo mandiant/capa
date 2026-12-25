@@ -4,6 +4,7 @@
 
 ### New Features
 - Aho-Corasick automaton generation and scan of regex literals to speed up rule matching #3073 corkami@google.com
+- viv: lazily initialize `IMemory.imem_archs` on `vivisect <= 1.3.2` to speed up vivisect analysis @BL4CK-SUN #3325
 
 ### Breaking Changes
 
