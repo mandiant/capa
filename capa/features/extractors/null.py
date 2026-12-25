@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from typing import Union, TypeAlias
+from typing import Union, Optional, TypeAlias
 from dataclasses import dataclass
 
 from capa.features.common import Feature
@@ -45,6 +45,8 @@ class BasicBlockFeatures:
 class FunctionFeatures:
     features: list[tuple[Address, Feature]]
     basic_blocks: dict[Address, BasicBlockFeatures]
+    # the recognized name of a library function, or None when this is not a library function.
+    library_name: Optional[str] = None
 
 
 @dataclass
@@ -78,6 +80,16 @@ class NullStaticFeatureExtractor(StaticFeatureExtractor):
     def get_functions(self):
         for address in sorted(self.functions.keys()):
             yield FunctionHandle(address, None)
+
+    def is_library_function(self, addr: Address) -> bool:
+        function = self.functions.get(addr)
+        return function is not None and function.library_name is not None
+
+    def get_function_name(self, addr: Address) -> str:
+        name = self.functions[addr].library_name
+        if name is None:
+            raise KeyError(addr)
+        return name
 
     def extract_function_features(self, fh):
         for address, feature in self.functions[fh.address].features:
