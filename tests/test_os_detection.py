@@ -14,7 +14,9 @@
 
 import io
 import zlib
+from types import SimpleNamespace
 
+import pytest
 import fixtures
 
 import capa.features.extractors.elf
@@ -198,3 +200,17 @@ def test_extract_os_auto_pe_yields_exactly_one():
     assert len(results) == 1
     feature, _ = results[0]
     assert feature.value == OS_WINDOWS
+
+
+@pytest.mark.parametrize(
+    "linker",
+    [
+        "/lib64/ld-linux-x86-64.so.2",
+        "/lib/ld-musl-x86_64.so.1",
+        "/lib/ld-uClibc.so.0",
+        "/lib/ld64-uClibc.so.0",
+    ],
+)
+def test_elf_linker(linker):
+    elf = SimpleNamespace(linker=linker)
+    assert capa.features.extractors.elf.guess_os_from_linker(elf) == capa.features.extractors.elf.OS.LINUX
