@@ -1327,7 +1327,7 @@ def main(argv=None):
             print("  - " + failed_rule)
         return 1
     else:
-        logger.info("[green]no lints failed, nice![/green]")
+        logger.info("[green]no lints failed, nice![/green]", extra={"markup": True})
         return 0
 
 

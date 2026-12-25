@@ -27,6 +27,7 @@ from pathlib import Path
 
 import colorama
 from pefile import PEFormatError
+from rich.text import Text
 from rich.logging import RichHandler
 from elftools.common.exceptions import ELFError
 
@@ -398,6 +399,20 @@ class ShouldExitError(Exception):
         self.status_code = status_code
 
 
+class CapaRichHandler(RichHandler):
+    """
+    RichHandler that prefixes each log message with the dimmed name of its logger.
+
+    the prefix is styled here, rather than via markup in the log format,
+    so that the handler doesn't have to parse the log message as Rich markup.
+    """
+
+    def render_message(self, record: logging.LogRecord, message: str) -> Text:
+        message_text = super().render_message(record, message)
+        assert isinstance(message_text, Text)
+        return Text.assemble((record.name, "dim"), ": ", message_text)
+
+
 def handle_common_args(args):
     """
     handle the global config specified by `install_common_args`,
@@ -423,13 +438,9 @@ def handle_common_args(args):
     else:
         logging.getLogger().setLevel(logging.INFO)
 
-    # use [/] after the logger name to reset any styling,
-    # and prevent the color from carrying over to the message
-    logformat = "[dim]%(name)s[/]: %(message)s"
-
-    # set markup=True to allow the use of Rich's markup syntax in log messages
-    rich_handler = RichHandler(markup=True, show_time=False, show_path=True, console=capa.helpers.log_console)
-    rich_handler.setFormatter(logging.Formatter(logformat))
+    # set markup=False so that log messages, which often contain untrusted strings like file paths,
+    # are not parsed as Rich markup. a message can opt in via `extra={"markup": True}`.
+    rich_handler = CapaRichHandler(markup=False, show_time=False, show_path=True, console=capa.helpers.log_console)
 
     # use RichHandler for root logger
     logging.getLogger().addHandler(rich_handler)

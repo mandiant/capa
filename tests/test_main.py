@@ -12,15 +12,21 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import io
 import gzip
 import json
+import logging
+import argparse
 import textwrap
 from pathlib import Path
 
+import pytest
 import fixtures
+import rich.console
 
 import capa.main
 import capa.rules
+import capa.helpers
 
 
 def test_main():
@@ -352,3 +358,55 @@ def test_main_cape_gzip():
         / "./data/dynamic/cape/v2.2/0000a65749f5902c4d82ffa701198038f0b4870b00a27cfca109f8f933476d82.json.gz"
     )
     assert capa.main.main([path]) == 0
+
+
+@pytest.fixture
+def log_output(monkeypatch):
+    """
+    capture the log messages rendered by the handler that `handle_common_args` installs.
+    """
+    # wide enough that long messages, like those with temporary paths, are not wrapped.
+    console = rich.console.Console(file=io.StringIO(), width=1000)
+    monkeypatch.setattr(capa.helpers, "log_console", console)
+
+    root = logging.getLogger()
+    handlers = list(root.handlers)
+    yield console.file
+    # `handle_common_args` appends a handler to the root logger on every call.
+    for handler in root.handlers[:]:
+        if handler not in handlers:
+            root.removeHandler(handler)
+
+
+@pytest.mark.parametrize(
+    "filename",
+    [
+        "[red]missing.exe",
+        "[bold]x[/bold].exe",
+        # closing tag with nothing to close: used to raise rich.errors.MarkupError
+        "a[/]b.exe",
+        # emoji code
+        ":warning:.exe",
+    ],
+)
+def test_main_rich_markup_filename_nonexistent(tmp_path, log_output, filename):
+    # log messages must not be parsed as Rich markup: the path is shown as given. see #3319
+    path = str(tmp_path / filename)
+    assert capa.main.main([path]) == capa.main.E_MISSING_FILE
+
+    assert f"capa: sample path {path} does not exist or cannot be accessed" in log_output.getvalue()
+
+
+def test_log_rich_markup_opt_in(log_output):
+    # a log message may still opt in to Rich markup, like scripts/lint.py does. see #3319
+    parser = argparse.ArgumentParser()
+    capa.main.install_common_args(parser)
+    capa.main.handle_common_args(parser.parse_args([]))
+
+    logger = logging.getLogger("capa.test")
+    logger.info("[green]%s[/green]", "nice!", extra={"markup": True})
+    logger.info("[green]%s[/green]", "nice!")
+
+    lines = log_output.getvalue().splitlines()
+    assert "capa.test: nice!" in lines[0]
+    assert "capa.test: [green]nice![/green]" in lines[1]
