@@ -138,7 +138,7 @@ def render_statement(
 
         console.write(":")
         if statement.description:
-            console.write(f" = {statement.description}")
+            console.write(Text(f" = {statement.description}"))
         console.writeln()
 
     elif isinstance(statement, (rd.CompoundStatement)):
@@ -147,14 +147,14 @@ def render_statement(
 
         console.write(":")
         if statement.description:
-            console.write(f" = {statement.description}")
+            console.write(Text(f" = {statement.description}"))
         console.writeln()
 
     elif isinstance(statement, rd.SomeStatement):
         console.write(f"{statement.count} or more:")
 
         if statement.description:
-            console.write(f" = {statement.description}")
+            console.write(Text(f" = {statement.description}"))
         console.writeln()
 
     elif isinstance(statement, rd.RangeStatement):
@@ -170,12 +170,10 @@ def render_statement(
             if isinstance(child, frzf.StringFeature):
                 value = f'"{capa.features.common.escape_string(value)}"'
 
-            value = rutils.bold2(value)
-
             if child.description:
-                console.write(f"count({child.type}({value} = {child.description})): ")
+                console.write(Text(f"count({child.type}({value} = {child.description})): "))
             else:
-                console.write(f"count({child.type}({value})): ")
+                console.write(Text(f"count({child.type}({value})): "))
         else:
             console.write(f"count({child.type}): ")
 
@@ -189,7 +187,7 @@ def render_statement(
             console.write(f"between {statement.min} and {statement.max}")
 
         if statement.description:
-            console.write(f" = {statement.description}")
+            console.write(Text(f" = {statement.description}"))
         render_locations(console, layout, match.locations, indent)
         console.writeln()
 
@@ -263,7 +261,7 @@ def render_feature(
 
             if feature.description:
                 console.write(capa.rules.DESCRIPTION_SEPARATOR)
-                console.write(feature.description)
+                console.write(Text(feature.description))
 
         if isinstance(feature, (frzf.OSFeature, frzf.ArchFeature, frzf.FormatFeature)):
             # don't show the location of these global features
@@ -283,7 +281,9 @@ def render_feature(
         #  regex: /blah/ = SOME_CONSTANT
         #    - "foo blah baz" @ 0x401000
         #    - "aaa blah bbb" @ 0x402000, 0x403400
-        console.writeln(f"{key}: {value}")
+        #
+        # use Text so that rich doesn't parse character classes, like [a-z], as markup.
+        console.writeln(Text(f"{key}: {value}"))
 
         for capture, locations in sorted(match.captures.items()):
             console.write("  " * (indent + 1))
@@ -501,8 +501,9 @@ def render_rules(console: Console, doc: rd.ResultDocument):
         grid.add_column(style="dim")
         grid.add_column()
 
-        for row in rows:
-            grid.add_row(*row)
+        for key, value in rows:
+            # use Text so that rich doesn't parse brackets in the rule metadata as markup.
+            grid.add_row(key, Text(value or ""))
 
         console.writeln(grid)
 
