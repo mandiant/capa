@@ -29,6 +29,7 @@ export function parseRules(rules, flavor, _layout, maxMatches = 300) {
 
     for (const [, rule] of Object.entries(rules)) {
         const ruleNode = createRuleNode(rule, index, flavor);
+        const scope = rule.meta.scopes[flavor];
 
         // Limit the number of matches to process
         // Dynamic matches can have thousands of matches, only show `maxMatches` for rendering optimization
@@ -39,12 +40,12 @@ export function parseRules(rules, flavor, _layout, maxMatches = 300) {
             const matchKey = `${index}-${matchIndex}`;
 
             // Check if the rule has a file-level scope
-            if (rule.meta.scopes && rule.meta.scopes.static === "file") {
+            if (scope === "file") {
                 // The scope for the rule is a file, so we don't need to show the match location address
                 ruleNode.children.push(parseNode(match[1], matchKey, rules, rule.meta.lib, layout));
             } else {
                 // This is not a file-level match scope, we need to create an intermediate node for each match
-                const matchNode = createMatchNode(rule.meta.scopes.static, match, matchKey, flavor, layout);
+                const matchNode = createMatchNode(scope, match, matchKey, flavor, layout);
                 matchNode.children.push(parseNode(match[1], matchKey, rules, rule.meta.lib, layout));
                 ruleNode.children.push(matchNode);
             }
