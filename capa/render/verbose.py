@@ -365,7 +365,8 @@ def render_rules(console: Console, doc: rd.ResultDocument):
                         assert isinstance(cloc, capa.features.address.DynamicCallAddress)
                         thread_locations.add(frz.Address.from_capa(cloc.thread))
 
-                    lines = [render_thread(doc.meta.analysis.layout, loc) for loc in thread_locations]
+                    # sorted, because set iteration order varies between runs
+                    lines = [render_thread(doc.meta.analysis.layout, loc) for loc in sorted(thread_locations)]
                 else:
                     assert_never(rule.meta.scopes.dynamic)
             else:
