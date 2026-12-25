@@ -16,6 +16,7 @@
 
 ### Bug Fixes
 
+- fix: refresh cached rule paths and nursery metadata after relocation, preserve explicit cache disabling, and rebuild corrupted or inconsistent caches @asucodes #3213
 - fix: elffile: skip section headers with a missing sh_link target @Henglie #3209
 - viv: accept only STT_FUNC and STT_GNU_IFUNC ELF symbols as function names @tryhard-26 #3182
 - rules: do not write the ruleset cache when enable_cache is false #3223
