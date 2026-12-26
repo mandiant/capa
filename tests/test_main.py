@@ -14,13 +14,17 @@
 
 import gzip
 import json
+import argparse
 import textwrap
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import fixtures
 
 import capa.main
 import capa.rules
+import capa.helpers
+import capa.rules.cache
 
 
 def test_main():
@@ -352,3 +356,29 @@ def test_main_cape_gzip():
         / "./data/dynamic/cape/v2.2/0000a65749f5902c4d82ffa701198038f0b4870b00a27cfca109f8f933476d82.json.gz"
     )
     assert capa.main.main([path]) == 0
+
+
+def test_get_rules_from_cli_respects_enable_cache_false_in_dev(monkeypatch, tmp_path):
+    args = argparse.Namespace(
+        rules=[tmp_path],
+        is_default_rules=False,
+        enable_cache=False,
+    )
+
+    # Simulate running in a git checkout where a fresh cache exists
+    monkeypatch.setattr(capa.helpers, "is_running_standalone", lambda: False)
+    monkeypatch.setattr(capa.helpers, "is_dev_environment", lambda: True)
+    monkeypatch.setattr(capa.helpers, "is_cache_newer_than_rule_code", lambda _cache_dir: True)
+    monkeypatch.setattr(capa.rules.cache, "get_default_cache_directory", lambda: tmp_path)
+
+    captured: dict[str, bool] = {}
+
+    def fake_get_rules(rule_paths, cache_dir=None, enable_cache=True):
+        captured["enable_cache"] = enable_cache
+        return MagicMock(rules={})
+
+    monkeypatch.setattr(capa.rules, "get_rules", fake_get_rules)
+
+    capa.main.get_rules_from_cli(args)
+
+    assert captured["enable_cache"] is False
