@@ -668,7 +668,7 @@ def get_rules_from_cli(args) -> RuleSet:
         else:
             cache_dir = capa.rules.cache.get_default_cache_directory()
 
-        if capa.helpers.is_dev_environment():
+        if enable_cache and capa.helpers.is_dev_environment():
             # using the rules cache during development may result in unexpected errors, see #1898
             enable_cache = capa.helpers.is_cache_newer_than_rule_code(cache_dir)
             if not enable_cache:
