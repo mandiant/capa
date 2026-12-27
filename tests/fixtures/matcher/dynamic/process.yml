@@ -38,3 +38,45 @@
       call: 2: api(WriteFile)
   expect:
     matches: {}
+
+- name: process-scope-match-span-rules
+  description: process scope can combine span of calls matches, by rule name or namespace, from different threads
+  rules:
+    - name: open-and-write
+      scopes:
+        dynamic: span of calls
+      features:
+        - and:
+            - api: CreateFileW
+            - api: WriteFile
+    - name: open-and-set
+      namespace: host-interaction/registry
+      scopes:
+        dynamic: span of calls
+      features:
+        - and:
+            - api: RegOpenKeyExW
+            - api: RegSetValueExW
+    - name: process-match-spans
+      scopes:
+        dynamic: process
+      features:
+        - and:
+            - match: open-and-write
+            - match: host-interaction/registry
+  features: |
+    proc: sample.exe (pid=3052)
+     thread: 3064
+      call: 1: api(CreateFileW)
+      call: 2: api(WriteFile)
+     thread: 3065
+      call: 3: api(RegOpenKeyExW)
+      call: 4: api(RegSetValueExW)
+  expect:
+    matches:
+      open-and-write:
+        - 2
+      open-and-set:
+        - 4
+      process-match-spans:
+        - "process{pid:3052}"

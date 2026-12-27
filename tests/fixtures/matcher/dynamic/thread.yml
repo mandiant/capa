@@ -36,3 +36,89 @@
       call: 2: api(WriteFile)
   expect:
     matches: {}
+
+- name: thread-scope-match-span-rule
+  description: thread scope can match a rule that matched at the span of calls scope, but only in the same thread
+  rules:
+    - name: open-and-write
+      scopes:
+        dynamic: span of calls
+      features:
+        - and:
+            - api: CreateFileW
+            - api: WriteFile
+    - name: thread-match-span
+      scopes:
+        dynamic: thread
+      features:
+        - and:
+            - match: open-and-write
+            - api: Sleep
+  features: |
+    proc: sample.exe (pid=3052)
+     thread: 3064
+      call: 1: api(CreateFileW)
+      call: 2: api(WriteFile)
+      call: 3: api(Sleep)
+     thread: 3065
+      call: 4: api(Sleep)
+  expect:
+    matches:
+      open-and-write:
+        - 2
+      thread-match-span:
+        - "process{pid:3052,tid:3064}"
+
+- name: thread-scope-span-subscope
+  description: thread scope can combine span of calls subscopes that match at separate spans
+  options:
+    span size: 2
+  rules:
+    - name: thread-span-subscopes
+      scopes:
+        dynamic: thread
+      features:
+        - and:
+            - span of calls:
+                - and:
+                    - api: CreateFileW
+                    - api: WriteFile
+            - span of calls:
+                - and:
+                    - api: RegOpenKeyExW
+                    - api: RegSetValueExW
+  features: |
+    proc: sample.exe (pid=3052)
+     thread: 3064
+      call: 1: api(CreateFileW)
+      call: 2: api(WriteFile)
+      call: 3: api(Sleep)
+      call: 4: api(RegOpenKeyExW)
+      call: 5: api(RegSetValueExW)
+  expect:
+    matches:
+      thread-span-subscopes:
+        - "process{pid:3052,tid:3064}"
+
+- name: thread-scope-span-subscope-no-match
+  description: thread scope does not match when the calls are too far apart for the span of calls subscope
+  options:
+    span size: 2
+  rules:
+    - name: thread-span-subscope
+      scopes:
+        dynamic: thread
+      features:
+        - and:
+            - span of calls:
+                - and:
+                    - api: CreateFileW
+                    - api: WriteFile
+  features: |
+    proc: sample.exe (pid=3052)
+     thread: 3064
+      call: 1: api(CreateFileW)
+      call: 2: api(Sleep)
+      call: 3: api(WriteFile)
+  expect:
+    matches: {}

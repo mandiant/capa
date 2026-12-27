@@ -187,6 +187,9 @@ def find_thread_capabilities(
 
         span_matcher.next(ch, call_capabilities.features)
 
+    for rule_name, res in span_matcher.matches.items():
+        capa.engine.index_rule_matches(features, ruleset[rule_name], [va for va, _ in res])
+
     for feature, va in itertools.chain(extractor.extract_thread_features(ph, th), extractor.extract_global_features()):
         features[feature].add(va)
 
