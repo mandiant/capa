@@ -345,8 +345,23 @@ class AddressSpace:
 
         raise AddressNotMappedError(address)
 
+    def rebase(self, new_base: int) -> "AddressSpace":
+        if new_base < 0:
+            raise ValueError(f"base address must be non-negative: {new_base}")
+
+        for region in self.memory_regions:
+            if new_base + region.address < 0:
+                raise ValueError(
+                    f"rebasing to {hex(new_base)} produces negative region address: {new_base + region.address}"
+                )
+
+        if new_base == self.base_address:
+            return self
+
+        return AddressSpace(base_address=new_base, memory_regions=self.memory_regions)
+
     @classmethod
-    def from_pe(cls, pe: PE, base_address: int):
+    def from_pe(cls, pe: PE, base_address: int) -> "AddressSpace":
         regions: list[MemoryRegion] = []
         for section in pe.sections:
             address: int = section.VirtualAddress
@@ -361,18 +376,23 @@ class AddressSpace:
 
             regions.append(MemoryRegion(address, buf))
 
-        return cls(base_address, tuple(regions))
+        return cls(pe.OPTIONAL_HEADER.ImageBase, tuple(regions)).rebase(base_address)
 
     @classmethod
-    def from_elf(cls, elf: ELFFile, base_address: int):
+    def from_elf(cls, elf: ELFFile, base_address: int) -> "AddressSpace":
         regions: list[MemoryRegion] = []
 
         # ELF segments are for runtime data,
         # ELF sections are for link-time data.
-        for segment in elf.iter_segments():
+        load_segments = [segment for segment in elf.iter_segments() if segment.header.p_type == "PT_LOAD"]
+        if not load_segments:
+            return cls(0, ()).rebase(base_address)
+
+        elf_base: int = min(segment.header.p_vaddr for segment in load_segments)
+        for segment in load_segments:
             # assume p_align is consistent with addresses here.
             # otherwise, should harden this loader.
-            segment_rva: int = segment.header.p_vaddr
+            segment_rva: int = segment.header.p_vaddr - elf_base
             segment_size: int = segment.header.p_memsz
             segment_data: bytes = segment.data()
 
@@ -384,10 +404,10 @@ class AddressSpace:
 
             regions.append(MemoryRegion(segment_rva, segment_data))
 
-        return cls(base_address, tuple(regions))
+        return cls(elf_base, tuple(regions)).rebase(base_address)
 
     @classmethod
-    def from_buf(cls, buf: bytes, base_address: int):
+    def from_buf(cls, buf: bytes, base_address: int) -> "AddressSpace":
         if buf.startswith(capa.features.extractors.common.MATCH_PE):
             pe: PE = PE(data=buf)
             return cls.from_pe(pe, base_address)
