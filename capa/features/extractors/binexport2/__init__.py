@@ -365,14 +365,22 @@ class AddressSpace:
 
     @classmethod
     def from_elf(cls, elf: ELFFile, base_address: int):
-        regions: list[MemoryRegion] = []
-
         # ELF segments are for runtime data,
         # ELF sections are for link-time data.
-        for segment in elf.iter_segments():
+        load_segments = [s for s in elf.iter_segments() if s.header.p_type == "PT_LOAD"]
+        if not load_segments:
+            return cls(base_address, ())
+
+        # Normalize segment addresses to offsets from the ELF's lowest PT_LOAD p_vaddr
+        # so base_address is not double-counted for non-PIE (ET_EXEC) binaries while
+        # PIE (ET_DYN, elf_base == 0) remains unchanged.
+        elf_base: int = min(s.header.p_vaddr for s in load_segments)
+
+        regions: list[MemoryRegion] = []
+        for segment in load_segments:
             # assume p_align is consistent with addresses here.
             # otherwise, should harden this loader.
-            segment_rva: int = segment.header.p_vaddr
+            segment_rva: int = segment.header.p_vaddr - elf_base
             segment_size: int = segment.header.p_memsz
             segment_data: bytes = segment.data()
 
