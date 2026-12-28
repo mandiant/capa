@@ -275,6 +275,9 @@ def handle_thunk(addr: "ghidra.program.model.address.Address"):
     ref = addr
     for _ in range(THUNK_CHAIN_DEPTH_DELTA):
         thunk_jmp = get_flat_api().getInstructionAt(ref)
+        if thunk_jmp and thunk_jmp.getMnemonicString().startswith("ENDBR"):
+            # thunks may start with an ENDBRANCH instruction, like those in .plt.sec, skip it
+            thunk_jmp = thunk_jmp.getNext()
         if thunk_jmp and is_call_or_jmp(thunk_jmp):
             if OperandType.isAddress(thunk_jmp.getOperandType(0)):
                 ref = thunk_jmp.getAddress(0)
