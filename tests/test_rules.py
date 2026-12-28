@@ -22,7 +22,7 @@ import capa.engine
 import capa.features.common
 import capa.features.address
 from capa.features.file import FunctionName
-from capa.features.insn import Number, Offset
+from capa.features.insn import API, Number, Offset
 from capa.features.common import (
     OS,
     OS_LINUX,
@@ -1243,8 +1243,10 @@ def test_translate_com_features():
     com_features = [
         capa.features.common.Bytes(b"{\xa1\x9e8xP\xdeL\xb6\xef%\xc1Qu\xc7Q", f"CLSID_{com_name} as bytes"),
         capa.features.common.StringFactory("389ea17b-5078-4cde-b6ef-25c15175c751", f"CLSID_{com_name} as GUID string"),
+        capa.features.common.StringFactory("389EA17B-5078-4CDE-B6EF-25C15175C751", f"CLSID_{com_name} as GUID string"),
         capa.features.common.Bytes(b"[\x94\x18\xe0\x86\xaa\x08@\x9b\xd4gw\xa1\xe4\x0c\x11", f"IID_{com_name} as bytes"),
         capa.features.common.StringFactory("e018945b-aa86-4008-9bd4-6777a1e40c11", f"IID_{com_name} as GUID string"),
+        capa.features.common.StringFactory("E018945B-AA86-4008-9BD4-6777A1E40C11", f"IID_{com_name} as GUID string"),
     ]
     assert set(com_features) == set(r.statement.get_children())
 
@@ -1286,6 +1288,32 @@ def test_invalid_com_features():
                         - com/invalid_COM_type: WICPngDecoder
                 """)
         )
+
+
+@pytest.mark.parametrize(
+    "guid",
+    [
+        "4590f811-1d3a-11d0-891f-00aa004b2e24",
+        # as reported by CAPE
+        "4590F811-1D3A-11D0-891F-00AA004B2E24",
+    ],
+)
+def test_com_feature_guid_string_case(guid):
+    r = capa.rules.Rule.from_yaml(
+        textwrap.dedent("""
+            rule:
+                meta:
+                    name: test rule
+                    scopes:
+                        static: basic block
+                        dynamic: call
+                features:
+                    - and:
+                        - api: CoCreateInstance
+                        - com/class: WbemLocator
+            """)
+    )
+    assert bool(r.evaluate({API("CoCreateInstance"): {ADDR1}, String(guid): {ADDR1}})) is True
 
 
 def test_circular_dependency():

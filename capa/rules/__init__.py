@@ -450,7 +450,10 @@ def translate_com_feature(com_name: str, com_type: ComType) -> ceng.Statement:
         guid_bytes = bytes.fromhex("".join(reordered_hex_pairs))
         prefix = capa.features.com.COM_PREFIXES[com_type]
         symbol = prefix + com_name
-        com_features.append(capa.features.common.String(guid, f"{symbol} as GUID string"))
+        # string features are case sensitive, and the COM database and sandboxes don't agree on the case of GUIDs.
+        # for example, CAPE reports upper case GUIDs, so match both.
+        for guid_string in unique((guid.lower(), guid.upper())):
+            com_features.append(capa.features.common.String(guid_string, f"{symbol} as GUID string"))
         com_features.append(capa.features.common.Bytes(guid_bytes, f"{symbol} as bytes"))
     return ceng.Or(com_features)
 
