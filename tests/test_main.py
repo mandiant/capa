@@ -12,11 +12,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import os
+import sys
 import gzip
 import json
 import textwrap
 from pathlib import Path
 
+import pytest
 import fixtures
 
 import capa.main
@@ -78,6 +81,28 @@ def test_main_non_ascii_filename_nonexistent(tmpdir, caplog):
     assert capa.main.main(["-q", NON_ASCII_FILENAME]) == capa.main.E_MISSING_FILE
 
     assert NON_ASCII_FILENAME in caplog.text
+
+
+def test_main_input_is_directory(tmp_path, caplog):
+    # opening a directory fails inside open(), whose IOError carries an errno.
+    # the error should name the path, not log only the errno (see #3300).
+    assert capa.main.main(["-q", str(tmp_path)]) == capa.main.E_MISSING_FILE
+
+    assert str(tmp_path) in caplog.text
+
+
+@pytest.mark.skipif(sys.platform == "win32" or os.geteuid() == 0, reason="needs POSIX permissions and a non-root user")
+def test_main_input_is_unreadable(tmp_path, caplog):
+    path = tmp_path / "unreadable.exe_"
+    path.write_bytes(b"MZ")
+    path.chmod(0o000)
+    try:
+        assert capa.main.main(["-q", str(path)]) == capa.main.E_MISSING_FILE
+    finally:
+        path.chmod(0o600)
+
+    assert "Permission denied" in caplog.text
+    assert str(path) in caplog.text
 
 
 def test_main_shellcode():
