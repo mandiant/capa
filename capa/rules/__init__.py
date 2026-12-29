@@ -1294,16 +1294,17 @@ class Rule:
         if len(statements) != 1:
             raise InvalidRule("rule must begin with a single top level statement")
 
-        if isinstance(statements[0], ceng.Subscope):
-            raise InvalidRule("top level statement may not be a subscope")
-
         meta = d["rule"]["meta"]
         if not isinstance(meta.get("att&ck", []), list):
             raise InvalidRule("ATT&CK mapping must be a list")
         if not isinstance(meta.get("mbc", []), list):
             raise InvalidRule("MBC mapping must be a list")
 
-        return cls(name, scopes, build_statements(statements[0], scopes), meta, definition)  # type: ignore[arg-type]  # build_statements infers wide union but top-level always returns Statement
+        statement = build_statements(statements[0], scopes)
+        if isinstance(statement, ceng.Subscope):
+            raise InvalidRule("top level statement may not be a subscope")
+
+        return cls(name, scopes, statement, meta, definition)  # type: ignore[arg-type]  # build_statements infers wide union but top-level always returns Statement
 
     @staticmethod
     @lru_cache

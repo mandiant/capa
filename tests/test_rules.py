@@ -451,6 +451,35 @@ def test_subscope_same_as_scope():
             )
 
 
+@pytest.mark.parametrize(
+    ("static_scope", "dynamic_scope", "subscope"),
+    [
+        ("file", "file", "function"),
+        ("file", "file", "process"),
+        ("function", "process", "basic block"),
+        ("function", "process", "instruction"),
+        ("function", "process", "thread"),
+        ("function", "process", "call"),
+        ("function", "process", "span of calls"),
+    ],
+)
+def test_top_level_subscope_rejected(static_scope, dynamic_scope, subscope):
+    with pytest.raises(capa.rules.InvalidRule, match="top level statement may not be a subscope"):
+        _ = capa.rules.Rule.from_yaml(
+            textwrap.dedent(f"""
+                rule:
+                    meta:
+                        name: test rule
+                        scopes:
+                            static: {static_scope}
+                            dynamic: {dynamic_scope}
+                    features:
+                        - {subscope}:
+                            - number: 1
+                """)
+        )
+
+
 def test_lib_rules():
     rules = capa.rules.RuleSet([
         capa.rules.Rule.from_yaml(
