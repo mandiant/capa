@@ -114,8 +114,9 @@ def get_capa_results(args):
         os_,
         input_file,
     ]
-    if rules:
-        argv += ["--rules", rules]
+    # `--rules` takes a single path and can be repeated
+    for rule_path in rules:
+        argv += ["--rules", rule_path]
     args = parser.parse_args(args=argv)
 
     try:
@@ -189,9 +190,8 @@ def main(argv=None):
         logger.debug("using process mapper")
         mapper = pmap
 
-    rules = args.rules
-    if rules == [capa.main.RULES_PATH_DEFAULT_STRING]:
-        rules = None
+    # argparse appends the user's paths to the default value, so drop the default here
+    rules = [rule for rule in args.rules if rule != capa.main.RULES_PATH_DEFAULT_STRING]
 
     results = {}
     for result in mapper(
