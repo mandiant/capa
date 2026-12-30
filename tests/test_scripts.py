@@ -15,6 +15,7 @@
 
 import os
 import sys
+import json
 import logging
 import textwrap
 import subprocess
@@ -138,6 +139,39 @@ def test_bulk_process_explicit_argv(tmp_path):
 
     result = module.main(argv=[str(t.parent), "--no-mp", "--parallelism", "1"])
     assert result == 0
+
+
+def test_bulk_process_custom_rules(tmp_path):
+    samples = tmp_path / "samples"
+    samples.mkdir()
+    source_file = fixtures.CD / "data" / "ping_täst.exe_"
+    (samples / "test.exe_").write_bytes(source_file.read_bytes())
+
+    args = [str(samples), "--no-mp", "--parallelism", "1"]
+    for name in ("rule a", "rule b"):
+        rule_path = tmp_path / f"{name}.yml"
+        rule_path.write_text(
+            textwrap.dedent(f"""
+                rule:
+                    meta:
+                        name: {name}
+                        authors:
+                            - test@example.com
+                        scopes:
+                            static: file
+                            dynamic: file
+                    features:
+                        - format: pe
+                """),
+            encoding="utf-8",
+        )
+        args += ["--rules", str(rule_path)]
+
+    p = run_program(get_script_path("bulk-process.py"), args)
+    assert p.returncode == 0
+
+    (result,) = json.loads(p.stdout).values()
+    assert set(result["rules"]) == {"rule a", "rule b"}
 
 
 def run_program(script_path, args):
