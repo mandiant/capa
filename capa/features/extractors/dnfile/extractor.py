@@ -25,6 +25,7 @@ import capa.features.extractors.dotnetfile
 import capa.features.extractors.dnfile.file
 import capa.features.extractors.dnfile.insn
 import capa.features.extractors.dnfile.function
+from capa.exceptions import UnsupportedFormatError
 from capa.features.common import Feature
 from capa.features.address import (
     NO_ADDRESS,
@@ -89,6 +90,9 @@ class DnFileFeatureExtractorCache:
 class DnfileFeatureExtractor(StaticFeatureExtractor):
     def __init__(self, path: Path):
         self.pe = load_dotnet_image(path)
+        if self.pe.net is None or self.pe.net.mdtables is None:
+            self.pe.close()
+            raise UnsupportedFormatError()
         super().__init__(hashes=SampleHashes.from_bytes(path.read_bytes()))
 
         # pre-compute .NET token lookup tables; each .NET method has access to this cache for feature extraction

@@ -216,7 +216,7 @@ class DotnetFileFeatureExtractor(StaticFeatureExtractor):
         yield from extract_file_features(self.pe)
 
     def is_dotnet_file(self) -> bool:
-        return bool(self.pe.net)
+        return self.pe.net is not None and self.pe.net.mdtables is not None
 
     def is_mixed_mode(self) -> bool:
         return is_dotnet_mixed_mode(self.pe)

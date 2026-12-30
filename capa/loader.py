@@ -582,8 +582,13 @@ def get_file_extractors(input_file: Path, input_format: str) -> list[FeatureExtr
         import capa.features.extractors.pefile
         import capa.features.extractors.dotnetfile
 
+        dotnet_extractor = capa.features.extractors.dotnetfile.DotnetFileFeatureExtractor(input_file)
+        if not dotnet_extractor.is_dotnet_file():
+            dotnet_extractor.pe.close()
+            raise UnsupportedFormatError()
+
         file_extractors.append(capa.features.extractors.pefile.PefileFeatureExtractor(input_file))
-        file_extractors.append(capa.features.extractors.dotnetfile.DotnetFileFeatureExtractor(input_file))
+        file_extractors.append(dotnet_extractor)
 
     elif input_format == FORMAT_ELF:
         import capa.features.extractors.elffile
