@@ -13,6 +13,7 @@
 # limitations under the License.
 
 import os
+import struct
 import logging
 import datetime
 import contextlib
@@ -185,8 +186,17 @@ def _is_probably_corrupt_pe(path: Path) -> bool:
     _MAX_REASONABLE_VSIZE = 512 * 1024 * 1024  # 512 MB
     max_reasonable = max(file_size * _VSIZE_FILE_RATIO, _MAX_REASONABLE_VSIZE)
 
-    for section in getattr(pe, "sections", []):
-        vsize = getattr(section, "Misc_VirtualSize", 0) or 0
+    # pefile stops parsing the section table at a header with too many errors
+    # (e.g. sizes and offsets past the end of the file), but vivisect still maps it.
+    # so walk the raw section table that NumberOfSections describes instead of pe.sections.
+    data = pe.__data__
+    section_table = pe.DOS_HEADER.e_lfanew + 4 + pe.FILE_HEADER.sizeof() + pe.FILE_HEADER.SizeOfOptionalHeader
+    for i in range(pe.FILE_HEADER.NumberOfSections):
+        # IMAGE_SECTION_HEADER is 0x28 bytes, VirtualSize is at offset 0x8
+        offset = section_table + i * 0x28 + 0x8
+        if offset + 4 > len(data):
+            break
+        (vsize,) = struct.unpack_from("<I", data, offset)
         if vsize > max_reasonable:
             logger.debug(
                 "detected unrealistic PE section virtual size: 0x%x (file size: 0x%x), treating as corrupt",
