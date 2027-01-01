@@ -13,9 +13,11 @@
 # limitations under the License.
 
 import pickle
+import struct
 from pathlib import Path
 from unittest.mock import patch
 
+import pefile
 import pytest
 import envi.exc
 import fixtures
@@ -25,6 +27,7 @@ from capa.loader import (
     CorruptFile,
     get_workspace,
     _load_viv_workspace,
+    _is_probably_corrupt_pe,
 )
 from capa.exceptions import UnsupportedFormatError
 from capa.features.common import FORMAT_PE, FORMAT_ELF, FORMAT_AUTO
@@ -91,6 +94,29 @@ def test_corrupt_pe_with_unrealistic_section_size_short_circuits():
 
         # vivisect should never have been called
         mock_workspace.assert_not_called()
+
+
+def test_corrupt_pe_detects_section_that_pefile_drops(tmp_path):
+    """
+    pefile stops parsing the section table at a header with too many errors,
+    but vivisect still maps it, so the heuristic must look at the raw section table.
+    """
+    path = _copy_sample(tmp_path)
+    buf = bytearray(path.read_bytes())
+    assert not _is_probably_corrupt_pe(path)
+
+    (e_lfanew,) = struct.unpack_from("<I", buf, 0x3C)
+    (num_sections,) = struct.unpack_from("<H", buf, e_lfanew + 4 + 2)
+    (optional_header_size,) = struct.unpack_from("<H", buf, e_lfanew + 4 + 16)
+    last_section = e_lfanew + 4 + 20 + optional_header_size + (num_sections - 1) * 0x28
+    # VirtualSize
+    struct.pack_into("<I", buf, last_section + 0x8, 0x36343338)
+    # PointerToRawData, past the end of the file
+    struct.pack_into("<I", buf, last_section + 0x14, len(buf) + 0x1000)
+    path.write_bytes(buf)
+
+    assert len(pefile.PE(str(path), fast_load=True).sections) == num_sections - 1
+    assert _is_probably_corrupt_pe(path)
 
 
 @pytest.mark.parametrize("write", [_write_pickle_viv, _write_msgpack_viv])
