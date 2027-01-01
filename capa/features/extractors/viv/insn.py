@@ -17,7 +17,7 @@ from typing import Callable, Iterator, cast
 import envi
 import envi.exc
 import viv_utils
-import envi.memory
+import envi.const
 import viv_utils.flirt
 import envi.archs.i386.regs
 import envi.archs.amd64.regs
@@ -585,7 +585,7 @@ def extract_op_number_features(
     else:
         v = oper.getOperAddr(insn)
 
-    if f.vw.probeMemory(v, 1, envi.memory.MM_READ):
+    if f.vw.probeMemory(v, 1, envi.const.MM_READ):
         # this is a valid address
         # assume it's not also a constant.
         return
@@ -640,7 +640,7 @@ def extract_op_offset_features(
         yield Offset(v), ih.address
         yield OperandOffset(i, v), ih.address
 
-        if insn.mnem == "lea" and i == 1 and not f.vw.probeMemory(v, 1, envi.memory.MM_READ):
+        if insn.mnem == "lea" and i == 1 and not f.vw.probeMemory(v, 1, envi.const.MM_READ):
             # for pattern like:
             #
             #     lea eax, [ebx + 1]
